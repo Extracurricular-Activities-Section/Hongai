@@ -13,6 +13,7 @@ export function Field({
   id,
   label,
   description,
+  note,
   error,
   required = false,
   hint,
@@ -22,6 +23,8 @@ export function Field({
   id: string
   label: React.ReactNode
   description?: React.ReactNode
+  /** Inline helper shown after the title (keeps controls aligned in grids). */
+  note?: React.ReactNode
   error?: React.ReactNode
   required?: boolean
   /** Right-aligned helper such as a character count. */
@@ -30,14 +33,23 @@ export function Field({
   children: React.ReactNode
 }) {
   const describedBy =
-    [description ? `${id}-description` : null, error ? `${id}-error` : null]
+    [
+      note ? `${id}-note` : null,
+      description ? `${id}-description` : null,
+      error ? `${id}-error` : null,
+    ]
       .filter(Boolean)
       .join(' ') || undefined
 
   return (
-    <div className={cn('space-y-1.5', className)}>
-      <div className="flex items-baseline justify-between gap-3">
-        <Label htmlFor={id}>
+    <div
+      className={cn(
+        'print-field-unit flex h-full flex-col gap-1.5 print:h-auto print:break-inside-avoid',
+        className,
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-3 print:break-after-avoid">
+        <Label htmlFor={id} className="leading-snug">
           {label}
           {required ? (
             <span className="ml-1 text-danger" aria-hidden>
@@ -45,6 +57,11 @@ export function Field({
             </span>
           ) : null}
           {required ? <span className="sr-only">（必填）</span> : null}
+          {note ? (
+            <span id={`${id}-note`} className="ml-2 text-meta font-normal text-muted-foreground">
+              {note}
+            </span>
+          ) : null}
         </Label>
         {hint ? <span className="text-meta text-muted-foreground">{hint}</span> : null}
       </div>
@@ -55,12 +72,14 @@ export function Field({
         </p>
       ) : null}
 
-      <FieldContext.Provider value={{ id, describedBy, invalid: Boolean(error) }}>
-        {children}
-      </FieldContext.Provider>
+      <div className="mt-auto print:mt-0">
+        <FieldContext.Provider value={{ id, describedBy, invalid: Boolean(error) }}>
+          {children}
+        </FieldContext.Provider>
+      </div>
 
       {error ? (
-        <p id={`${id}-error`} className="text-meta font-medium text-danger">
+        <p id={`${id}-error`} className="text-meta font-medium text-danger print:hidden">
           {error}
         </p>
       ) : null}

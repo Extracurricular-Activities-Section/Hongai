@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+@import './styles/temp-overseas-print.css';
 
 @layer base {
   * {
@@ -96,6 +97,7 @@
   .print-avoid-break {
     break-inside: avoid;
     page-break-inside: avoid;
+    -webkit-column-break-inside: avoid;
   }
 
   /* Long answers must be allowed to split across pages (avoid-break would overflow). */
@@ -123,15 +125,87 @@
   }
 }
 
+/*
+ * Programmatic PDF capture (html2pdf) cannot use @media print.
+ * Mirror critical print: utilities while html.pdf-export is active.
+ */
+html.pdf-export .print\:hidden {
+  display: none !important;
+}
+
+html.pdf-export .print\:block,
+html.pdf-export .hidden.print\:block {
+  display: block !important;
+}
+
+html.pdf-export .hidden.print\:table,
+html.pdf-export table.print\:table {
+  display: table !important;
+}
+
+html.pdf-export .print\:border-0 {
+  border-width: 0 !important;
+}
+
+html.pdf-export .print\:border-black {
+  border-color: #000 !important;
+}
+
+html.pdf-export .print\:p-0 {
+  padding: 0 !important;
+}
+
+html.pdf-export .print\:pb-0 {
+  padding-bottom: 0 !important;
+}
+
+html.pdf-export .print\:grid-cols-1 {
+  grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+}
+
+html.pdf-export .print\:items-start {
+  align-items: flex-start !important;
+}
+
+html.pdf-export .print\:h-auto {
+  height: auto !important;
+}
+
+html.pdf-export .print\:mt-0 {
+  margin-top: 0 !important;
+}
+
+html.pdf-export .print\:break-inside-avoid,
+html.pdf-export .print-field-unit,
+html.pdf-export .print-avoid-break {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 @media print {
   @page {
     size: A4;
     margin: 10mm;
   }
 
+  /* Avoid trailing blank pages from viewport-height shells / flex grow. */
   html,
-  body {
+  body,
+  #root {
     background: #fff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  body {
+    margin: 0 !important;
+  }
+
+  .min-h-screen,
+  .min-h-full {
+    min-height: 0 !important;
+    height: auto !important;
   }
 
   .print-document {
@@ -145,6 +219,12 @@
     page-break-after: avoid;
   }
 
+  /* Label + control stay together; grids often ignore break-inside on children. */
+  .print-field-unit {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   .print-table th {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
@@ -154,6 +234,14 @@
   .print-table td.print-long {
     orphans: 2;
     widows: 2;
+  }
+
+  /* Last printable block must not force an empty following page. */
+  .print-last-block {
+    break-after: avoid;
+    page-break-after: avoid;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
   }
 }
 

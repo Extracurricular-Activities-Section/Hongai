@@ -1,0 +1,134 @@
+/*
+ * 臨時海外研修表：列印／另存 PDF 用向量輸出。
+ * 字體：英數 Arial；中文優先 Arial Unicode MS，再回退系統黑體。
+ * 框線：一律 1px solid #000，避免粗細不一與圓角造成的鋸齒感。
+ */
+
+.temp-overseas-sheet {
+  --to-print-border: 1px solid #000;
+  --to-print-font: Arial, 'Arial Unicode MS', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+}
+
+@media print {
+  .temp-overseas-sheet,
+  .temp-overseas-sheet * {
+    font-family: var(--to-print-font) !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .temp-overseas-sheet {
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
+  }
+
+  .temp-overseas-sheet h1,
+  .temp-overseas-sheet h2,
+  .temp-overseas-sheet h3,
+  .temp-overseas-sheet legend,
+  .temp-overseas-sheet label,
+  .temp-overseas-sheet th,
+  .temp-overseas-sheet td,
+  .temp-overseas-sheet p,
+  .temp-overseas-sheet li,
+  .temp-overseas-sheet span,
+  .temp-overseas-sheet input,
+  .temp-overseas-sheet textarea,
+  .temp-overseas-sheet select {
+    font-family: var(--to-print-font) !important;
+  }
+
+  /* 統一框線：輸入、選單、卡片、表格 */
+  .temp-overseas-sheet input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .temp-overseas-sheet textarea,
+  .temp-overseas-sheet select {
+    border: var(--to-print-border) !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    outline: none !important;
+    box-shadow: none !important;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .temp-overseas-sheet aside,
+  .temp-overseas-sheet section.rounded-lg,
+  .temp-overseas-sheet .rounded-lg.border {
+    border: var(--to-print-border) !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+
+  /* 一般表格：只畫儲存格框，避免 table+td 雙重邊框變粗 */
+  .temp-overseas-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    border: none !important;
+    outline: none !important;
+  }
+
+  .temp-overseas-sheet table th,
+  .temp-overseas-sheet table td {
+    border: var(--to-print-border) !important;
+    background: #fff !important;
+    vertical-align: middle;
+  }
+
+  /*
+   * 簽核表：Chrome 列印若對 <tr> 做 break-inside:avoid，
+   * collapse 垂直線會斷成階梯。改用 separate + 單邊框線。
+   */
+  .temp-overseas-sheet table.temp-overseas-sign-table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: none !important;
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+
+  .temp-overseas-sheet table.temp-overseas-sign-table col.sign-label {
+    width: 9.5rem;
+  }
+
+  .temp-overseas-sheet table.temp-overseas-sign-table th,
+  .temp-overseas-sheet table.temp-overseas-sign-table td {
+    border: none !important;
+    border-top: 1px solid #000 !important;
+    border-left: 1px solid #000 !important;
+    background: #fff !important;
+    vertical-align: middle !important;
+  }
+
+  .temp-overseas-sheet table.temp-overseas-sign-table tr:last-child th,
+  .temp-overseas-sheet table.temp-overseas-sign-table tr:last-child td {
+    border-bottom: 1px solid #000 !important;
+  }
+
+  .temp-overseas-sheet table.temp-overseas-sign-table th:last-child,
+  .temp-overseas-sheet table.temp-overseas-sign-table td:last-child {
+    border-right: 1px solid #000 !important;
+  }
+
+  .temp-overseas-sheet table.temp-overseas-sign-table tr {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .temp-overseas-sheet input[type='radio'],
+  .temp-overseas-sheet input[type='checkbox'] {
+    width: 12px !important;
+    height: 12px !important;
+    margin: 0 !important;
+    vertical-align: middle;
+    accent-color: #000;
+  }
+
+  .temp-overseas-sheet label.flex {
+    align-items: center !important;
+    gap: 0.4rem !important;
+  }
+}

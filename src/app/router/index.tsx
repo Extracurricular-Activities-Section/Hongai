@@ -23,6 +23,7 @@ import { AdminNotificationsPage } from '@/pages/admin/notifications-page'
 import { AdminOutreachPage } from '@/pages/admin/outreach-page'
 import { AdminPeriodsPage } from '@/pages/admin/periods-page'
 import { AdminStudentsPage } from '@/pages/admin/students-page'
+import { AdminTempOverseasPage } from '@/pages/admin/temp-overseas-page'
 import { AdminTaskDetailPage } from '@/pages/admin/task-detail-page'
 import { AdminTasksPage } from '@/pages/admin/tasks-page'
 import { AdminUsersPage } from '@/pages/admin/users-page'
@@ -32,6 +33,7 @@ import { HelpPage } from '@/pages/public/help-page'
 import { NotFoundPage } from '@/pages/public/not-found-page'
 import { RegisterPage } from '@/pages/public/register-page'
 import { StudentLoginPage } from '@/pages/public/student-login-page'
+import { TempOverseasPage } from '@/pages/public/temp-overseas-page'
 import { PublicVerifyPage } from '@/pages/public/verify-page'
 import { StudentApplicationPrintPage } from '@/pages/student/application-print-page'
 import { StudentCategoryFormPage } from '@/pages/student/category-form-page'
@@ -65,6 +67,7 @@ const publicStudentRoutes: RouteObject = {
     { path: '/register', element: <RegisterPage /> },
     { path: '/help', element: <HelpPage /> },
     { path: '/faq', element: <PublicFaqPage /> },
+    { path: '/temp/overseas', element: <TempOverseasPage /> },
   ],
 }
 
@@ -148,6 +151,7 @@ const adminRoutes: RouteObject = {
         { path: 'documents', element: <AdminDocumentsPage /> },
         { path: 'students', element: <AdminStudentsPage /> },
         { path: 'identity-reset', element: <AdminIdentityResetPage /> },
+        { path: 'temp-overseas', element: <AdminTempOverseasPage /> },
         { path: 'policy', element: <AdminCategoryPolicyPage /> },
         { path: 'funding', element: <AdminFundingPage /> },
         { path: 'faq', element: <AdminFaqPage /> },
@@ -175,6 +179,9 @@ function routesForSurface(surface: AppSurface): RouteObject[] {
 
   return [
     verifyRoute,
+    // Cloudflare may strip manage.html → /manage; send staff to login.
+    { path: '/manage', element: <Navigate to="/admin/login" replace /> },
+    { path: '/manage/*', element: <Navigate to="/admin/login" replace /> },
     adminLoginRoute,
     publicStudentRoutes,
     studentRoutes,
@@ -183,8 +190,8 @@ function routesForSurface(surface: AppSurface): RouteObject[] {
   ]
 }
 
-export function createAppRouter(surface: AppSurface) {
-  return createBrowserRouter(routesForSurface(surface))
+export function createAppRouter(surface: AppSurface, basename?: string) {
+  return createBrowserRouter(routesForSurface(surface), basename ? { basename } : undefined)
 }
 
 /** Full router for backward compatibility (dev / single-bundle entry). */

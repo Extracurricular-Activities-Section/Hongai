@@ -12,7 +12,23 @@ function resolveSurface(): AppSurface {
   return 'all'
 }
 
-const router = createAppRouter(resolveSurface())
+/**
+ * Cloudflare Pages pretty-URLs serve manage.html at `/manage` (and apply.html at
+ * `/apply`). React Router must use that segment as basename or every route 404s.
+ */
+function resolveBasename(surface: AppSurface): string | undefined {
+  const path = window.location.pathname
+  if (surface === 'manage' && (path === '/manage' || path.startsWith('/manage/'))) {
+    return '/manage'
+  }
+  if (surface === 'apply' && (path === '/apply' || path.startsWith('/apply/'))) {
+    return '/apply'
+  }
+  return undefined
+}
+
+const surface = resolveSurface()
+const router = createAppRouter(surface, resolveBasename(surface))
 
 export default function App() {
   return (

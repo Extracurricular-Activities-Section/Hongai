@@ -14,10 +14,24 @@
     "HK_POCKETBASE_URL": "https://db.keson.pro",
     "HK_STUDENT_APP_URL": "https://hong-ai-dream-frontend.pages.dev",
     "HK_MANAGE_APP_URL": "https://hong-ai-dream-frontend.pages.dev",
-    "HK_EXTRA_ORIGINS": "http://localhost:5173"
+    "HK_EXTRA_ORIGINS": "http://localhost:5173",
+    "HK_TURNSTILE_SITE_KEY": "0x4AAAAAAGpgTaRIVXuuWSZr",
+    "HK_MAIL_PROVIDER": "resend",
+    "HK_MAIL_FROM_NAME": "弘愛築夢申請系統",
+    "HK_TEMP_OVERSEAS_NOTIFY_EMAIL": "hizm@hk.edu.tw"
     // Secrets (not in vars): HK_PB_SERVICE_*, HK_SCHEDULER_SECRET,
-    // HK_PDF_SERVICE_URL, HK_PDF_SERVICE_SECRET, HK_VERIFY_BASE_URL
+    // HK_PDF_SERVICE_URL, HK_PDF_SERVICE_SECRET, HK_VERIFY_BASE_URL,
+    // HK_TURNSTILE_SECRET_KEY, HK_IDENTITY_PEPPER, RESEND_API_KEY
+    // Also set var/secret: HK_MAIL_FROM_EMAIL (verified Resend domain)
   },
+  "d1_databases": [
+    {
+      "binding": "TEMP_OVERSEAS_DB",
+      "database_name": "hongai-temp-overseas",
+      "database_id": "fce9fb75-5337-4418-8d9f-b6cfb787bfe5",
+      "migrations_dir": "migrations"
+    }
+  ],
   // Enable after secrets + PB host ready. Local `wrangler dev` accepts triggers without prod deploy.
   "triggers": {
     "crons": ["0 1 * * *"]

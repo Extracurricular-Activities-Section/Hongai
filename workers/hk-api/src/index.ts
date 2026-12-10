@@ -33,6 +33,8 @@ import { handleAdminNotifications } from './routes/admin-notifications'
 import { handleAdminOutreach } from './routes/admin-outreach'
 import { handleAdminApplicationsCsv } from './routes/admin-applications-csv'
 import { handleSignatures } from './routes/signatures'
+import { handleTempOverseas } from './routes/temp-overseas'
+import { handleAdminTempOverseas } from './routes/admin-temp-overseas'
 
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
@@ -77,6 +79,12 @@ export default {
 
       const identityReset = await handleIdentityReset(request, env, path)
       if (identityReset) return withCors(env, request, identityReset)
+
+      const tempOverseas = await handleTempOverseas(request, env, path)
+      if (tempOverseas) return withCors(env, request, tempOverseas)
+
+      const adminTempOverseas = await handleAdminTempOverseas(request, env, path)
+      if (adminTempOverseas) return withCors(env, request, adminTempOverseas)
 
       const pdf = await handlePdf(request, env, path)
       if (pdf) return withCors(env, request, pdf)

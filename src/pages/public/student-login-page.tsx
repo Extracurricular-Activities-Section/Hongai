@@ -62,6 +62,15 @@ export function StudentLoginPage() {
               登入協助
             </Link>
           </p>
+          <p>
+            海外研修臨時申請？{' '}
+            <Link
+              to="/temp/overseas"
+              className="rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-accent-strong"
+            >
+              前往填寫
+            </Link>
+          </p>
         </div>
       }
     >
