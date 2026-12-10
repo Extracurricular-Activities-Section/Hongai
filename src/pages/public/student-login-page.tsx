@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { loginStudent } from '@/features/auth/student/api'
 import { useStudentAuth } from '@/features/auth/student/context'
+import { TEMP_OVERSEAS_PUBLIC_PATH } from '@/features/temp-overseas/public-path'
 import { studentLoginSchema, type StudentLoginInput } from '@/lib/validation'
 
 export function StudentLoginPage() {
@@ -65,7 +66,7 @@ export function StudentLoginPage() {
           <p>
             海外研修臨時申請？{' '}
             <Link
-              to="/temp/overseas"
+              to={TEMP_OVERSEAS_PUBLIC_PATH}
               className="rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-accent-strong"
             >
               前往填寫

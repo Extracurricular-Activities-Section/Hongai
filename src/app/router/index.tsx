@@ -7,6 +7,7 @@ import { StudentLayout } from '@/components/layout/student-layout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackofficeRouteGuard } from '@/features/auth/backoffice/guard'
 import { StudentRouteGuard } from '@/features/auth/student/guard'
+import { TEMP_OVERSEAS_PUBLIC_PATH } from '@/features/temp-overseas/public-path'
 import { AdminApplicationDetailPage } from '@/pages/admin/application-detail-page'
 import { AdminApplicationsPage } from '@/pages/admin/applications-page'
 import { AdminDashboardPage } from '@/pages/admin/dashboard-page'
@@ -67,7 +68,9 @@ const publicStudentRoutes: RouteObject = {
     { path: '/register', element: <RegisterPage /> },
     { path: '/help', element: <HelpPage /> },
     { path: '/faq', element: <PublicFaqPage /> },
-    { path: '/temp/overseas', element: <TempOverseasPage /> },
+    { path: TEMP_OVERSEAS_PUBLIC_PATH, element: <TempOverseasPage /> },
+    // Legacy bookmark → obfuscated student outreach URL
+    { path: '/temp/overseas', element: <Navigate to={TEMP_OVERSEAS_PUBLIC_PATH} replace /> },
   ],
 }
 
