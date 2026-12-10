@@ -36,6 +36,7 @@ workers/**/.dev.vars
 workers/**/.wrangler/
 *.pdf
 !docs/**
+!public/temp-overseas/**
 
 # Proprietary PDF fonts (optional local/container bake-in)
 pdf-engine/fonts/*.ttf
