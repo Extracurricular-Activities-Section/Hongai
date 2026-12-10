@@ -12,7 +12,7 @@ export function NotFoundPage() {
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-2">
         <Button asChild variant="brand">
-          <Link to="/">學生登入</Link>
+          <Link to="/login">學生登入</Link>
         </Button>
         <Button asChild variant="outline">
           <Link to="/admin/login">後台登入</Link>

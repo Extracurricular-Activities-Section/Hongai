@@ -1,16 +1,21 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
+import { STUDENT_LOGIN_PATH, TEMP_OVERSEAS_PUBLIC_PATH } from '@/features/temp-overseas/public-path'
 import { cn } from '@/lib/utils'
 
 const publicLinks = [
-  { to: '/', label: '學生登入' },
+  { to: STUDENT_LOGIN_PATH, label: '學生登入' },
   { to: '/register', label: '首次註冊' },
   { to: '/help', label: '登入協助' },
 ]
 
 /** 臨時公開表單：無側欄、無登入導覽，僅上方品牌列 */
 function isTempPublicFormPath(pathname: string): boolean {
-  return pathname.startsWith('/temp/')
+  return (
+    pathname === TEMP_OVERSEAS_PUBLIC_PATH ||
+    pathname.startsWith('/temp/') ||
+    pathname.startsWith('/hk/hi/')
+  )
 }
 
 function BrandMark({ subtitle }: { subtitle?: string }) {
@@ -89,7 +94,7 @@ export function PublicLayout() {
               <NavLink
                 key={link.to}
                 to={link.to}
-                end={link.to === '/'}
+                end={link.to === STUDENT_LOGIN_PATH}
                 className={({ isActive }) =>
                   cn(
                     'rounded-pill px-3.5 py-2 text-sm transition-colors',

@@ -7,7 +7,10 @@ import { StudentLayout } from '@/components/layout/student-layout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackofficeRouteGuard } from '@/features/auth/backoffice/guard'
 import { StudentRouteGuard } from '@/features/auth/student/guard'
-import { TEMP_OVERSEAS_PUBLIC_PATH } from '@/features/temp-overseas/public-path'
+import {
+  STUDENT_LOGIN_PATH,
+  TEMP_OVERSEAS_PUBLIC_PATH,
+} from '@/features/temp-overseas/public-path'
 import { AdminApplicationDetailPage } from '@/pages/admin/application-detail-page'
 import { AdminApplicationsPage } from '@/pages/admin/applications-page'
 import { AdminDashboardPage } from '@/pages/admin/dashboard-page'
@@ -64,13 +67,15 @@ const verifyRoute: RouteObject = {
 const publicStudentRoutes: RouteObject = {
   element: <PublicLayout />,
   children: [
-    { path: '/', element: <StudentLoginPage /> },
+    // Root = short student outreach form (https://hkhi.pages.dev)
+    { path: TEMP_OVERSEAS_PUBLIC_PATH, element: <TempOverseasPage /> },
+    { path: STUDENT_LOGIN_PATH, element: <StudentLoginPage /> },
     { path: '/register', element: <RegisterPage /> },
     { path: '/help', element: <HelpPage /> },
     { path: '/faq', element: <PublicFaqPage /> },
-    { path: TEMP_OVERSEAS_PUBLIC_PATH, element: <TempOverseasPage /> },
-    // Legacy bookmark → obfuscated student outreach URL
+    // Legacy form paths → root
     { path: '/temp/overseas', element: <Navigate to={TEMP_OVERSEAS_PUBLIC_PATH} replace /> },
+    { path: '/hk/hi/:token', element: <Navigate to={TEMP_OVERSEAS_PUBLIC_PATH} replace /> },
   ],
 }
 

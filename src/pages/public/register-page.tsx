@@ -147,7 +147,7 @@ export function RegisterPage() {
             {error ? <p className="text-sm font-medium text-danger sm:col-span-2">{error}</p> : null}
 
             <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-              <Link to="/" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              <Link to="/login" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
                 返回登入
               </Link>
               <Button type="submit" disabled={submitting}>

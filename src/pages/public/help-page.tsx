@@ -85,7 +85,7 @@ export function HelpPage() {
 
         <p className="mt-2 text-sm">
           <Link
-            to="/"
+            to="/login"
             className="rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-accent-strong"
           >
             返回登入

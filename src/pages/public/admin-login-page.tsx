@@ -59,7 +59,7 @@ export function AdminLoginPage() {
           description="承辦與管理員專用入口，與學生申請系統完全分離。"
           footer={
             <Link
-              to="/"
+              to="/login"
               className="rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-accent-strong"
             >
               返回學生登入
