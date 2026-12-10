@@ -12,8 +12,8 @@
   // Secrets: HK_PB_SERVICE_EMAIL, HK_PB_SERVICE_PASSWORD, HK_SCHEDULER_SECRET, …
   "vars": {
     "HK_POCKETBASE_URL": "https://db.keson.pro",
-    "HK_STUDENT_APP_URL": "https://hong-ai-dream-frontend.pages.dev",
-    "HK_MANAGE_APP_URL": "https://hong-ai-dream-frontend.pages.dev",
+    "HK_STUDENT_APP_URL": "https://hkhi.pages.dev",
+    "HK_MANAGE_APP_URL": "https://hkhi.pages.dev",
     "HK_EXTRA_ORIGINS": "http://localhost:5173",
     "HK_TURNSTILE_SITE_KEY": "0x4AAAAAAGpgTaRIVXuuWSZr",
     "HK_MAIL_PROVIDER": "resend",

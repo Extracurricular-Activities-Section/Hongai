@@ -93,8 +93,8 @@ function isAllowedCorsOrigin(origin: string, env: WorkerEnv): boolean {
       } catch {
         continue
       }
-      // Production: hong-ai-dream-frontend.pages.dev
-      // Preview:   <hash>.hong-ai-dream-frontend.pages.dev
+      // Production: hkhi.pages.dev
+      // Preview:   <hash>.hkhi.pages.dev
       if (baseHost.endsWith('.pages.dev') && host.endsWith(`.${baseHost}`)) {
         return true
       }
