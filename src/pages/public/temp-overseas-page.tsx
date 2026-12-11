@@ -17,6 +17,7 @@ import {
   submitTempOverseas,
   type TempOverseasPublicConfig,
 } from '@/features/temp-overseas/api'
+import { TempOverseasPrintDocument } from '@/features/temp-overseas/print-document'
 import { TurnstileWidget } from '@/features/temp-overseas/turnstile-widget'
 import {
   CATEGORY_OPTIONS,
@@ -479,10 +480,13 @@ export function TempOverseasPage() {
     )
   }
 
+  const printValues = form.watch()
+
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-10 pb-16 print:mx-0 print:max-w-none print:space-y-6 print:pb-0">
+    <div className="mx-auto w-full max-w-3xl space-y-10 pb-16 print:mx-0 print:max-w-none print:space-y-0 print:pb-0">
+      <div className="temp-overseas-screen space-y-10 print:hidden">
       {result ? (
-        <div className="space-y-6 print:hidden">
+        <div className="space-y-6">
           <h1 className="text-page font-semibold text-foreground">已收到海外研修申請</h1>
           <InlineNotice tone="positive">
             {result.student_no} {result.name}{' '}
@@ -509,7 +513,7 @@ export function TempOverseasPage() {
         </div>
       ) : null}
 
-      <div className={`temp-overseas-sheet space-y-10 print:space-y-6${result ? ' hidden print:block' : ''}`}>
+      <div className={`temp-overseas-sheet space-y-10${result ? ' hidden' : ''}`}>
       <section className="space-y-3">
         <h1 className="text-page font-semibold text-foreground">{PRINT_PDF_FILENAME}</h1>
       </section>
@@ -1279,47 +1283,7 @@ export function TempOverseasPage() {
             </li>
           </ol>
 
-          {/* 紙本簽核區：螢幕隱藏；列印用 separate 單邊框，避免垂直線階梯錯位 */}
-          <table className="temp-overseas-sign-table print-last-block hidden w-full text-sm print:table">
-            <colgroup>
-              <col className="sign-label" />
-              <col />
-            </colgroup>
-            <tbody>
-              <tr>
-                <th scope="row" className="bg-white px-3 py-3 text-left align-middle font-medium">
-                  申請學生簽名：
-                </th>
-                <td className="px-3 py-8" aria-hidden />
-              </tr>
-              <tr>
-                <th scope="row" className="bg-white px-3 py-3 text-left align-top font-medium">
-                  系輔導老師確認：
-                </th>
-                <td className="px-3 py-3">
-                  <ul className="space-y-1 text-foreground">
-                    <li>□ 1. 已檢視學生規劃確實可行。</li>
-                    <li>□ 2. 學生規劃執行期間填寫正確。</li>
-                    <li>□ 3. 學生各項補助金額加總正確。</li>
-                  </ul>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row" className="bg-white px-3 py-3 text-left align-middle font-medium">
-                  系輔導老師意見：
-                </th>
-                <td className="px-3 py-8" aria-hidden />
-              </tr>
-              <tr>
-                <th scope="row" className="bg-white px-3 py-3 text-left align-middle font-medium">
-                  系輔導老師簽名：
-                </th>
-                <td className="px-3 py-8" aria-hidden />
-              </tr>
-            </tbody>
-          </table>
-
-          <div className="space-y-4 print:hidden">
+          <div className="space-y-4">
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" {...form.register('student_confirmed')} />
               <span>
@@ -1411,6 +1375,9 @@ export function TempOverseasPage() {
         </section>
       </form>
       </div>
+      </div>
+
+      <TempOverseasPrintDocument title={PRINT_PDF_FILENAME} values={printValues} />
     </div>
   )
 }
