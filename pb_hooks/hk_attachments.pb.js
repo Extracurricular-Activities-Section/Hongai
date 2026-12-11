@@ -279,7 +279,7 @@ routerAdd(
 
     var actorStudent = null
     var actorStaff = null
-    var uploadedByType = 'student'
+    var uploadedByType
     var ownerStudentId = ''
 
     if (e.auth && e.auth.collection().name === h.COLLECTIONS.students) {
@@ -452,14 +452,12 @@ routerAdd(
       throw new BadRequestError('檔案寫入後無法讀取，已隔離')
     }
 
-    const headLen = Math.min(64, bytes.length || 0)
-    var headBytes = bytes
     // validate with magic
     const checked = sec.validateUpload({
       originalFilename: originalFilename,
       reportedMime: reportedMime,
       sizeBytes: sizeBytes || (bytes.length || 0),
-      headBytes: headBytes,
+      headBytes: bytes,
       allowedExtensions: allowed,
       maxSizeMb: maxSizeMb,
     })

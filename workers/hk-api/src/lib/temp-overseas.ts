@@ -518,7 +518,7 @@ export function listColumns(): TempOverseasListColumn[] {
 
 function cellToDisplay(value: unknown): string {
   if (value == null) return ''
-  if (typeof value === 'object' && value !== null && 'numeric' in value) {
+  if (typeof value === 'object' && 'numeric' in (value as object)) {
     return String((value as { numeric: number }).numeric)
   }
   if (typeof value === 'boolean') return value ? '是' : '否'

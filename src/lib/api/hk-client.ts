@@ -63,7 +63,7 @@ export async function hkApiSend<T>(
 
   if (!res.ok) {
     const message =
-      data && typeof data === 'object' && data !== null && 'message' in data
+      data && typeof data === 'object' && 'message' in data
         ? String((data as { message: unknown }).message)
         : `請求失敗（${res.status}）`
     throw new Error(message)

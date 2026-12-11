@@ -46,6 +46,7 @@ export function StudentCurrentPage() {
   const [needConfirm, setNeedConfirm] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [busyCode, setBusyCode] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -142,11 +143,12 @@ export function StudentCurrentPage() {
   async function handleStart(item: CategoryItem) {
     setBusyCode(item.category.code)
     setMessage(null)
+    setActionError(null)
     try {
       await startCategory(item.category.code)
       navigate(`/student/current/category/${item.category.code}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '操作失敗')
+      setActionError(err instanceof Error ? err.message : '操作失敗')
     } finally {
       setBusyCode(null)
     }
@@ -155,13 +157,14 @@ export function StudentCurrentPage() {
   async function handleCopyPrevious(item: CategoryItem) {
     setBusyCode(item.category.code)
     setMessage(null)
+    setActionError(null)
     try {
       await copyPreviousCategory(item.category.code)
       const formCopy = await copyPreviousFormSubmission(item.category.code)
       setMessage(formCopy.message)
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : '操作失敗')
+      setActionError(err instanceof Error ? err.message : '操作失敗')
     } finally {
       setBusyCode(null)
     }
@@ -174,14 +177,14 @@ export function StudentCurrentPage() {
     if (!ok) return
     setBusyCode(item.category.code)
     setMessage(null)
-    setError(null)
+    setActionError(null)
     try {
       const result = await resetFormOverwrite(item.category.code)
       setMessage(result.message || '已清除舊資料，請重新填寫。')
       await load()
       navigate(`/student/current/category/${item.category.code}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '重新填寫失敗')
+      setActionError(err instanceof Error ? err.message : '重新填寫失敗')
     } finally {
       setBusyCode(null)
     }
@@ -220,7 +223,7 @@ export function StudentCurrentPage() {
       ) : null}
 
       {message ? <InlineNotice tone="positive">{message}</InlineNotice> : null}
-      {error ? <ErrorState message={error} /> : null}
+      {actionError ? <ErrorState message={actionError} /> : null}
 
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {data.items.map((item) => {

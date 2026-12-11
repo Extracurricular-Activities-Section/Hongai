@@ -91,6 +91,8 @@ function sendMail(opts) {
   var subject = String(opts.subject || '')
   var text = String(opts.text || '')
   var html = opts.html != null ? String(opts.html) : ''
+  // Keep body fields for future provider wiring / diagnostics.
+  var bodyChars = text.length + html.length
 
   if (!to || !isValidEmail(to)) {
     return {
@@ -135,6 +137,8 @@ function sendMail(opts) {
           to +
           ' subject=' +
           subject.slice(0, 80) +
+          ' bodyChars=' +
+          bodyChars +
           ' id=' +
           messageId,
       )
