@@ -44,6 +44,10 @@ export type WorkerEnv = {
   HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK?: string
   /** AES-256-GCM key (base64 32 bytes) for D1 payload_json at rest. */
   HK_TEMP_OVERSEAS_DATA_KEY?: string
+  /** Optional JSON map of kid → base64(32) for historical key decryption after rotation. */
+  HK_TEMP_OVERSEAS_DATA_KEYRING?: string
+  /** Comma-separated Turnstile hostnames (defaults from HK_STUDENT_APP_URL). */
+  HK_TURNSTILE_EXPECTED_HOSTNAMES?: string
   /** Mail provider: `resend` | `disabled` | `development` | … */
   HK_MAIL_PROVIDER?: string
   /** Verified From address for Resend (e.g. noreply@your-domain). */

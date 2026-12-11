@@ -385,9 +385,12 @@ export function TempOverseasPage() {
         monthly_plan: Object.fromEntries(
           MONTHS.map((m) => [m, values.monthly_plan[m]?.trim() || '無']),
         ) as TempOverseasInput['monthly_plan'],
-        turnstile_token: turnstileToken || undefined,
       }
-      const data = await submitTempOverseas(payload as TempOverseasInput, gate.crypto)
+      const data = await submitTempOverseas(
+        payload as TempOverseasInput,
+        gate.crypto,
+        turnstileToken,
+      )
       setResult({
         student_no: data.student_no,
         name: values.name.trim(),
@@ -420,7 +423,7 @@ export function TempOverseasPage() {
           <h1 className="text-page font-semibold text-foreground">已收到海外研修申請</h1>
           <InlineNotice tone="positive">
             {result.student_no} {result.name}{' '}
-            的資料已送出。若再次送出，將覆蓋為最新一筆。
+            的資料已送出。如需更正，可再次填寫送出；每次送出都會另存一筆紀錄。
           </InlineNotice>
           <dl className="space-y-2 text-sm">
             <div className="flex gap-3">

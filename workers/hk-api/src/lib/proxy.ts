@@ -70,7 +70,16 @@ export async function proxyToPocketBase(
     redirect: 'manual',
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    init.body = await request.arrayBuffer()
+    const declared = Number(request.headers.get('content-length') || '0')
+    const PROXY_MAX_BODY = 2_000_000
+    if (Number.isFinite(declared) && declared > PROXY_MAX_BODY) {
+      return json({ error: 'payload_too_large', message: '請求內容過大' }, { status: 413 })
+    }
+    const buf = await request.arrayBuffer()
+    if (buf.byteLength > PROXY_MAX_BODY) {
+      return json({ error: 'payload_too_large', message: '請求內容過大' }, { status: 413 })
+    }
+    init.body = buf
   }
 
   const upstream = await fetch(target, init)

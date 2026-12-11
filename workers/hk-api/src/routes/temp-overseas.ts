@@ -2,20 +2,27 @@
  * Public temporary overseas form submit (no student account writes).
  * POST /api/hk/temp/overseas
  * GET  /api/hk/temp/overseas/config
+ *
+ * Processing order (FINAL-008):
+ * method/route → ingress RL → Content-Type/body stream → envelope → Turnstile
+ * → RSA/AES decrypt → payload validate → ownership → app RL → at-rest encrypt → D1
  */
 
 import { jsonNoStore, type WorkerEnv } from '../lib/http'
 import { encryptPayloadForStorage } from '../lib/temp-overseas-at-rest'
 import { sendTempOverseasSubmitMails } from '../lib/temp-overseas-mail'
 import {
+  assertTransportEnvelopeBounds,
   decryptTempOverseasBody,
   getTempOverseasPublicJwk,
   isEncryptedTempOverseasBody,
 } from '../lib/temp-overseas-crypto'
 import {
   TEMP_OVERSEAS_SCHEMA_VERSION,
+  TEMP_OVERSEAS_TURNSTILE_ACTION,
+  assertTempOverseasAppRateLimit,
   assertTempOverseasIpRateLimit,
-  assertTempOverseasRateLimit,
+  cleanupExpiredRateLimits,
   clientMeta,
   getTempOverseasPublicConfig,
   hashIp,
@@ -23,6 +30,7 @@ import {
   readTempOverseasBodyLimited,
   requireTempOverseasPepper,
   TempOverseasHttpError,
+  turnstileExpectedHostnames,
   verifyTurnstile,
 } from '../lib/temp-overseas'
 
@@ -34,6 +42,7 @@ export async function handleTempOverseas(
   request: Request,
   env: WorkerEnv,
   path: string,
+  ctx?: ExecutionContext,
 ): Promise<Response | null> {
   if (path === '/api/hk/temp/overseas/config' && request.method === 'GET') {
     return jsonNoStore(getTempOverseasPublicConfig(env, getTempOverseasPublicJwk(env)))
@@ -48,8 +57,10 @@ export async function handleTempOverseas(
   const meta = clientMeta(request)
 
   try {
-    // Throttle before reading / decrypting large bodies.
-    await assertTempOverseasIpRateLimit(env.TEMP_OVERSEAS_DB, meta.ip)
+    const pepper = requireTempOverseasPepper(env.HK_IDENTITY_PEPPER)
+
+    // Cheap ingress throttle before reading / decrypting large bodies.
+    await assertTempOverseasIpRateLimit(env.TEMP_OVERSEAS_DB, pepper, meta.ip)
 
     const rawText = await readTempOverseasBodyLimited(request)
     let body: unknown
@@ -69,11 +80,22 @@ export async function handleTempOverseas(
     if (!isEncryptedTempOverseasBody(body)) {
       throw new TempOverseasHttpError(400, '請使用加密通道送出')
     }
+    assertTransportEnvelopeBounds(body)
 
-    // SEC-005: fail closed — production submissions require Turnstile.
+    // SEC / FINAL-005/007: fail closed — production submissions require Turnstile.
     const turnstileSecret = env.HK_TURNSTILE_SECRET_KEY?.trim()
     if (!turnstileSecret) {
       throw new TempOverseasHttpError(500, '臨時表單服務未設定')
+    }
+
+    // Outer token preferred (FINAL-008); fall back to legacy inner token only after decrypt.
+    let outerToken = typeof body.turnstile_token === 'string' ? body.turnstile_token.trim() : ''
+    if (outerToken) {
+      const ok = await verifyTurnstile(outerToken, turnstileSecret, meta.ip, {
+        expectedHostnames: turnstileExpectedHostnames(env),
+        expectedAction: TEMP_OVERSEAS_TURNSTILE_ACTION,
+      })
+      if (!ok) throw new TempOverseasHttpError(400, '驗證失敗，請重試')
     }
 
     const decrypted = await decryptTempOverseasBody(env, body)
@@ -82,36 +104,41 @@ export async function handleTempOverseas(
         ? (decrypted as Record<string, unknown>)
         : {}
 
-    const token = String(raw.turnstile_token || '').trim()
-    if (!token) throw new TempOverseasHttpError(400, '請完成驗證')
-    const ok = await verifyTurnstile(token, turnstileSecret, meta.ip)
-    if (!ok) throw new TempOverseasHttpError(400, '驗證失敗，請重試')
+    if (!outerToken) {
+      const innerToken = String(raw.turnstile_token || '').trim()
+      if (!innerToken) throw new TempOverseasHttpError(400, '請完成驗證')
+      const ok = await verifyTurnstile(innerToken, turnstileSecret, meta.ip, {
+        expectedHostnames: turnstileExpectedHostnames(env),
+        expectedAction: TEMP_OVERSEAS_TURNSTILE_ACTION,
+      })
+      if (!ok) throw new TempOverseasHttpError(400, '驗證失敗，請重試')
+    }
 
     const payload = parseAndValidateTempOverseas(decrypted)
-    await assertTempOverseasRateLimit(env.TEMP_OVERSEAS_DB, meta.ip, payload.student_no)
 
-    const pepper = requireTempOverseasPepper(env.HK_IDENTITY_PEPPER)
+    // Product policy (Google Forms–style): each submit inserts a new row and keeps history.
+    // Do not void or reject prior rows for the same student_no.
+    await assertTempOverseasAppRateLimit(
+      env.TEMP_OVERSEAS_DB,
+      pepper,
+      meta.ip,
+      payload.student_no,
+    )
+
     const client_ip_hash = meta.ip ? await hashIp(meta.ip, pepper) : ''
     const now = new Date().toISOString()
-    const payload_json = await encryptPayloadForStorage(env, payload)
     const id = newId()
+    const payload_json = await encryptPayloadForStorage(env, payload, id)
     const submitted_at = now
     const updated_at = now
 
-    // Resubmit policy (product): insert new active row; void previous active rows for this student_no.
-    // Accepted residual risk: student_no alone is not strong ownership proof.
-    await env.TEMP_OVERSEAS_DB.batch([
-      env.TEMP_OVERSEAS_DB.prepare(
-        `UPDATE temp_overseas_submissions
-         SET voided_at = ?, voided_by_staff_id = NULL, updated_at = ?
-         WHERE student_no = ? AND voided_at IS NULL`,
-      ).bind(now, now, payload.student_no),
-      env.TEMP_OVERSEAS_DB.prepare(
-        `INSERT INTO temp_overseas_submissions (
-           id, student_no, payload_json, schema_version, student_confirmed,
-           submitted_at, updated_at, client_ip_hash, user_agent
-         ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
-      ).bind(
+    await env.TEMP_OVERSEAS_DB.prepare(
+      `INSERT INTO temp_overseas_submissions (
+         id, student_no, payload_json, schema_version, student_confirmed,
+         submitted_at, updated_at, client_ip_hash, user_agent
+       ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+    )
+      .bind(
         id,
         payload.student_no,
         payload_json,
@@ -120,8 +147,14 @@ export async function handleTempOverseas(
         updated_at,
         client_ip_hash,
         meta.user_agent,
-      ),
-    ])
+      )
+      .run()
+
+    if (ctx) {
+      ctx.waitUntil(
+        cleanupExpiredRateLimits(env.TEMP_OVERSEAS_DB).catch(() => 0),
+      )
+    }
 
     try {
       await sendTempOverseasSubmitMails(env, payload, { submitted_at, updated_at })
@@ -145,7 +178,9 @@ export async function handleTempOverseas(
           ? 'rate_limited'
           : error.status === 413
             ? 'payload_too_large'
-            : 'bad_request'
+            : error.status === 415
+              ? 'unsupported_media_type'
+              : 'bad_request'
       return jsonNoStore({ error: code, message: error.message }, { status: error.status })
     }
     console.error('[temp-overseas] submit failed', error instanceof Error ? error.name : 'unknown')

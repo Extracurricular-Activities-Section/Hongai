@@ -28,18 +28,28 @@ function apiBase(): string {
 }
 
 export async function fetchTempOverseasConfig(): Promise<TempOverseasPublicConfig> {
+  const closed: TempOverseasPublicConfig = {
+    open: false,
+    message: '無法確認表單開放狀態，請稍後再試。',
+    closes_at: null,
+    crypto: null,
+  }
   try {
     const response = await fetch(`${apiBase()}/api/hk/temp/overseas/config`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      cache: 'no-store',
     })
     const body = (await response.json().catch(() => null)) as TempOverseasPublicConfig | null
-    if (!response.ok || !body) {
-      return { open: true, message: '', closes_at: null, crypto: null }
-    }
+    if (!response.ok || !body) return closed
     return {
-      open: body.open !== false,
-      message: typeof body.message === 'string' ? body.message : '',
+      open: body.open === true,
+      message:
+        typeof body.message === 'string' && body.message.trim()
+          ? body.message
+          : body.open === true
+            ? ''
+            : '表單目前未開放填寫。',
       closes_at: typeof body.closes_at === 'string' ? body.closes_at : null,
       crypto:
         body.crypto &&
@@ -50,7 +60,7 @@ export async function fetchTempOverseasConfig(): Promise<TempOverseasPublicConfi
           : null,
     }
   } catch {
-    return { open: true, message: '', closes_at: null, crypto: null }
+    return closed
   }
 }
 
@@ -66,8 +76,17 @@ function messageFromBody(body: unknown, fallback: string): string {
 export async function submitTempOverseas(
   input: TempOverseasInput,
   cryptoCfg: TempOverseasCryptoConfig,
+  turnstileToken?: string | null,
 ): Promise<TempOverseasSubmitResult> {
-  const envelope = await encryptTempOverseasPayload(cryptoCfg, input)
+  // Keep Turnstile token outside ciphertext so Worker can verify before RSA decrypt.
+  const { turnstile_token: _omit, ...safeInput } = input as TempOverseasInput & {
+    turnstile_token?: string
+  }
+  void _omit
+  const envelope = await encryptTempOverseasPayload(cryptoCfg, safeInput)
+  if (turnstileToken) {
+    envelope.turnstile_token = turnstileToken
+  }
 
   let response: Response
   try {
@@ -75,6 +94,7 @@ export async function submitTempOverseas(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(envelope),
+      cache: 'no-store',
     })
   } catch {
     throw new Error('網路連線失敗，請稍後再試')

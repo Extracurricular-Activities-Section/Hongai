@@ -7,6 +7,7 @@ declare global {
         element: string | HTMLElement,
         options: {
           sitekey: string
+          action?: string
           callback?: (token: string) => void
           'expired-callback'?: () => void
           'error-callback'?: () => void
@@ -73,6 +74,7 @@ export function TurnstileWidget({
         }
         widgetIdRef.current = window.turnstile.render(el, {
           sitekey: siteKey,
+          action: 'temp-overseas-submit',
           callback: (token) => {
             onStatus?.('ready')
             onToken(token)
@@ -86,6 +88,7 @@ export function TurnstileWidget({
         })
         if (!cancelled) onStatus?.('ready')
       } catch {
+        scriptPromise = null
         if (!cancelled) {
           onStatus?.('error')
           onToken(null)

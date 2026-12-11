@@ -11,6 +11,8 @@ export type TempOverseasEncryptedBody = {
   ek: string
   iv: string
   ct: string
+  /** Verified before RSA decrypt on the Worker (outside ciphertext). */
+  turnstile_token?: string
 }
 
 function bytesToB64(bytes: Uint8Array): string {
