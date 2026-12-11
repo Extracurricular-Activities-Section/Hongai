@@ -103,11 +103,6 @@ export async function submitTempOverseas(
   const body = (await response.json().catch(() => null)) as unknown
   if (!response.ok) {
     if (response.status === 429) throw new Error('送出過於頻繁，請稍後再試')
-    if (response.status === 409) {
-      throw new Error(
-        messageFromBody(body, '此學號已有有效申請。如需更正，請聯絡課指組職員作廢後再送出。'),
-      )
-    }
     throw new Error(messageFromBody(body, '送出失敗，請稍後再試'))
   }
   return body as TempOverseasSubmitResult

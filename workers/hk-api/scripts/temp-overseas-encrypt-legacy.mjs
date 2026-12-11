@@ -83,23 +83,11 @@ async function main() {
 FROM temp_overseas_submissions
 WHERE json_extract(payload_json, '$._enc') IS NULL
 LIMIT 50;`,
-        sql_void_duplicate_actives: `-- keep newest active per student_no, void older
-UPDATE temp_overseas_submissions
-SET voided_at = datetime('now'), updated_at = datetime('now')
-WHERE id IN (
-  SELECT id FROM (
-    SELECT id,
-           ROW_NUMBER() OVER (PARTITION BY student_no ORDER BY updated_at DESC) AS rn
-    FROM temp_overseas_submissions
-    WHERE voided_at IS NULL
-  ) WHERE rn > 1
-);`,
         next_steps: [
           '1. Backup D1',
-          '2. Void duplicate actives if any',
-          '3. Apply migration 0004 unique index',
-          '4. Encrypt each plaintext row offline and UPDATE by id',
-          '5. Verify counts + decrypt sample',
+          '2. Apply migration 0004 (rate-limit index only; multi-submit history allowed)',
+          '3. Encrypt each plaintext row offline and UPDATE by id',
+          '4. Verify counts + decrypt sample',
         ],
       },
       null,

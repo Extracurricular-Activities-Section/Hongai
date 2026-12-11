@@ -116,21 +116,8 @@ export async function handleTempOverseas(
 
     const payload = parseAndValidateTempOverseas(decrypted)
 
-    // FINAL-001: student_no alone is not ownership — reject if an active row exists.
-    const existing = await env.TEMP_OVERSEAS_DB.prepare(
-      `SELECT id FROM temp_overseas_submissions
-       WHERE student_no = ? AND voided_at IS NULL
-       LIMIT 1`,
-    )
-      .bind(payload.student_no)
-      .first<{ id: string }>()
-    if (existing?.id) {
-      throw new TempOverseasHttpError(
-        409,
-        '此學號已有有效申請。如需更正，請聯絡課指組職員作廢後再送出。',
-      )
-    }
-
+    // Product policy (Google Forms–style): each submit inserts a new row and keeps history.
+    // Do not void or reject prior rows for the same student_no.
     await assertTempOverseasAppRateLimit(
       env.TEMP_OVERSEAS_DB,
       pepper,
@@ -145,35 +132,23 @@ export async function handleTempOverseas(
     const submitted_at = now
     const updated_at = now
 
-    try {
-      await env.TEMP_OVERSEAS_DB.prepare(
-        `INSERT INTO temp_overseas_submissions (
-           id, student_no, payload_json, schema_version, student_confirmed,
-           submitted_at, updated_at, client_ip_hash, user_agent
-         ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+    await env.TEMP_OVERSEAS_DB.prepare(
+      `INSERT INTO temp_overseas_submissions (
+         id, student_no, payload_json, schema_version, student_confirmed,
+         submitted_at, updated_at, client_ip_hash, user_agent
+       ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+    )
+      .bind(
+        id,
+        payload.student_no,
+        payload_json,
+        TEMP_OVERSEAS_SCHEMA_VERSION,
+        submitted_at,
+        updated_at,
+        client_ip_hash,
+        meta.user_agent,
       )
-        .bind(
-          id,
-          payload.student_no,
-          payload_json,
-          TEMP_OVERSEAS_SCHEMA_VERSION,
-          submitted_at,
-          updated_at,
-          client_ip_hash,
-          meta.user_agent,
-        )
-        .run()
-    } catch (insertError) {
-      // Unique active index race → treat as conflict.
-      const message = insertError instanceof Error ? insertError.message : ''
-      if (/UNIQUE|constraint/i.test(message)) {
-        throw new TempOverseasHttpError(
-          409,
-          '此學號已有有效申請。如需更正，請聯絡課指組職員作廢後再送出。',
-        )
-      }
-      throw insertError
-    }
+      .run()
 
     if (ctx) {
       ctx.waitUntil(
@@ -203,11 +178,9 @@ export async function handleTempOverseas(
           ? 'rate_limited'
           : error.status === 413
             ? 'payload_too_large'
-            : error.status === 409
-              ? 'conflict'
-              : error.status === 415
-                ? 'unsupported_media_type'
-                : 'bad_request'
+            : error.status === 415
+              ? 'unsupported_media_type'
+              : 'bad_request'
       return jsonNoStore({ error: code, message: error.message }, { status: error.status })
     }
     console.error('[temp-overseas] submit failed', error instanceof Error ? error.name : 'unknown')

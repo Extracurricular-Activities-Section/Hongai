@@ -198,50 +198,21 @@ export async function handleAdminTempOverseas(
           .run()
       } else {
         const target = await env.TEMP_OVERSEAS_DB.prepare(
-          `SELECT id, student_no FROM temp_overseas_submissions WHERE id = ?`,
+          `SELECT id FROM temp_overseas_submissions WHERE id = ?`,
         )
           .bind(id)
-          .first<{ id: string; student_no: string }>()
+          .first<{ id: string }>()
         if (!target) {
           return jsonNoStore({ error: 'not_found', message: '找不到申請' }, { status: 404 })
         }
-        const otherActive = await env.TEMP_OVERSEAS_DB.prepare(
-          `SELECT id FROM temp_overseas_submissions
-           WHERE student_no = ? AND voided_at IS NULL AND id != ?
-           LIMIT 1`,
+        // Multiple non-voided rows per student_no are allowed (form history).
+        await env.TEMP_OVERSEAS_DB.prepare(
+          `UPDATE temp_overseas_submissions
+           SET voided_at = NULL, voided_by_staff_id = NULL, updated_at = ?
+           WHERE id = ?`,
         )
-          .bind(target.student_no, id)
-          .first<{ id: string }>()
-        if (otherActive?.id) {
-          return jsonNoStore(
-            {
-              error: 'conflict',
-              message: '此學號已有其他有效申請，請先作廢後再還原。',
-            },
-            { status: 409 },
-          )
-        }
-        try {
-          await env.TEMP_OVERSEAS_DB.prepare(
-            `UPDATE temp_overseas_submissions
-             SET voided_at = NULL, voided_by_staff_id = NULL, updated_at = ?
-             WHERE id = ?`,
-          )
-            .bind(now, id)
-            .run()
-        } catch (restoreError) {
-          const message = restoreError instanceof Error ? restoreError.message : ''
-          if (/UNIQUE|constraint/i.test(message)) {
-            return jsonNoStore(
-              {
-                error: 'conflict',
-                message: '此學號已有其他有效申請，請先作廢後再還原。',
-              },
-              { status: 409 },
-            )
-          }
-          throw restoreError
-        }
+          .bind(now, id)
+          .run()
       }
 
       try {

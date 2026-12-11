@@ -19,10 +19,9 @@
 ## D1 migration（需明確核准）
 
 1. [ ] 備份 D1 `hongai-temp-overseas`
-2. [ ] 偵測重複有效列並作廢較舊者（見 encrypt-legacy 腳本 SQL 範本）
-3. [ ] 套用 `migrations/0004_temp_overseas_active_unique.sql`
-4. [ ] （可選）歷史明文重加密：`node scripts/temp-overseas-encrypt-legacy.mjs --dry-run` 後依核准執行 UPDATE
-5. [ ] 抽樣授權帳號解密驗證（勿記錄明文）
+2. [ ] 套用 `migrations/0004_…`（僅 rate-limit 索引；**允許**同學號多筆歷史）
+3. [ ] （可選）歷史明文重加密：`node scripts/temp-overseas-encrypt-legacy.mjs --dry-run` 後依核准執行 UPDATE
+4. [ ] 抽樣授權帳號解密驗證（勿記錄明文）
 
 ## 部署順序建議
 
@@ -30,8 +29,8 @@
 2. [ ] 部署 Pages `hkhi`
 3. [ ] 確認 `/api/hk/temp/overseas/config` 回傳 `open`／`crypto`
 4. [ ] 合成資料送出一次成功
-5. [ ] 同合成學號再送 → **409**
-6. [ ] 職員作廢後再送成功
+5. [ ] 同合成學號再送 → **成功且後台可見兩筆**（不覆蓋、不作廢舊筆）
+6. [ ] 職員可對單筆作廢／還原
 7. [ ] 未登入管理 API → 401；無模組權限（若已設定 flags）→ 403
 8. [ ] CSV 匯出 `Cache-Control: no-store`
 

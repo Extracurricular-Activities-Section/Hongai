@@ -13,7 +13,7 @@
 
 | ID | 主題 | verification_status | implementation_status |
 |----|------|---------------------|------------------------|
-| FINAL-001 | Submission ownership | CONFIRMED（舊行為可作廢他人） | FIXED（409＋唯一有效索引） |
+| FINAL-001 | Submission ownership | CONFIRMED | DEFERRED_WITH_JUSTIFICATION（產品採 Google 表單多筆留存；不以學號作廢／阻擋） |
 | FINAL-002 | Historical encryption | PARTIALLY_CONFIRMED | MITIGATED＋BLOCKED（需核准正式 migration） |
 | FINAL-003 | Admin authorization | PARTIALLY_CONFIRMED | FIXED（模組權限＋authRefresh／revocation） |
 | FINAL-004 | Production secrets | PARTIALLY_CONFIRMED | ALREADY_SECURE／文件化 fail-closed |
@@ -42,22 +42,20 @@
 
 ## 關鍵發現
 
-### FINAL-001 — 公開再送可作廢他人有效申請
+### FINAL-001 — 同學號再送／所有權
 
-- **priority**：P0
+- **priority**：P0（產品決策後改為接受殘餘風險）
 - **verification_status**：CONFIRMED
-- **affected_files**：`workers/hk-api/src/routes/temp-overseas.ts`；`migrations/0004_temp_overseas_active_unique.sql`
+- **affected_files**：`workers/hk-api/src/routes/temp-overseas.ts`
 - **baseline_commit**：`ee84dde…`
-- **evidence**：基準碼以 `student_no` UPDATE voided_at 後 INSERT
-- **security_impact**：攻擊者通過 Turnstile 後可取代被害者有效申請
-- **root_cause**：將學號視為所有權證明
-- **remediation**：存在有效列則 409；職員作廢後才可新送；DB 唯一有效索引
-- **implementation_status**：FIXED
-- **test_commands**：`node --test workers/hk-api/scripts/temp-overseas-security.test.mjs`
-- **test_results**：PASS（單元）；正式併發需部署後驗證
-- **residual_risk**：職員誤作廢後合法同學可再送
+- **evidence**：曾有「作廢舊件」與「409 阻擋」兩種設計；營運要求比照 Google 表單多筆留存
+- **security_impact**：攻擊者通過 Turnstile 後仍可用他人學號**新增**一筆假紀錄（無法刪除既有列）
+- **root_cause**：公開表單無強身分綁定
+- **remediation**：改為只 INSERT、保留歷史；職員可逐筆作廢；Turnstile＋限流降低濫用
+- **implementation_status**：DEFERRED_WITH_JUSTIFICATION（產品明確接受）
+- **residual_risk**：多筆雜訊／冒名新增；審核時需依時間與內容判讀最新有效件
 - **free_plan_compatibility**：相容
-- **production_action_required**：套用 migration 0004 前先處理重複有效列
+- **production_action_required**：無唯一有效索引；職員審核時注意同學號多筆
 
 ### FINAL-002 — 歷史明文 payload
 
