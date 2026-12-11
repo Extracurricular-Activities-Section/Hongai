@@ -12,6 +12,7 @@ declare global {
           'expired-callback'?: () => void
           'error-callback'?: () => void
           theme?: 'light' | 'dark' | 'auto'
+          size?: 'normal' | 'compact' | 'flexible'
         },
       ) => string
       reset: (widgetId?: string) => void
@@ -75,17 +76,22 @@ export function TurnstileWidget({
         widgetIdRef.current = window.turnstile.render(el, {
           sitekey: siteKey,
           action: 'temp-overseas-submit',
+          size: 'flexible',
           callback: (token) => {
             onStatus?.('ready')
             onToken(token)
           },
-          'expired-callback': () => onToken(null),
+          'expired-callback': () => {
+            onToken(null)
+            onStatus?.('ready')
+          },
           'error-callback': () => {
             onStatus?.('error')
             onToken(null)
           },
           theme: 'light',
         })
+        // Widget mounted; token may arrive later (managed / interactive on Android).
         if (!cancelled) onStatus?.('ready')
       } catch {
         scriptPromise = null

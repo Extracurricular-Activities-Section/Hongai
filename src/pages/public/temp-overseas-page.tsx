@@ -1,7 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CalendarDays } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form'
+import {
+  useFieldArray,
+  useForm,
+  useWatch,
+  type FieldErrors,
+  type Resolver,
+} from 'react-hook-form'
 import { Field } from '@/components/common/field'
 import { ErrorState, InlineNotice } from '@/components/common/states'
 import { Button } from '@/components/ui/button'
@@ -69,6 +75,39 @@ function ymdToIso(value: string): string {
 /** 空白時日期選單預設停在 2027/01 */
 const DATE_PICKER_DEFAULT = '2027-01-01'
 
+function firstErrorPath(errors: FieldErrors): string | null {
+  for (const [key, value] of Object.entries(errors)) {
+    if (!value) continue
+    if (typeof value === 'object' && 'message' in value && value.message) return key
+    if (typeof value === 'object') {
+      const nested = firstErrorPath(value as FieldErrors)
+      if (nested) return `${key}.${nested}`
+    }
+  }
+  return null
+}
+
+function scrollToFormIssue(path: string | null) {
+  const candidates = path
+    ? [
+        document.getElementById(`${path}-error`),
+        document.getElementById(path),
+        document.querySelector(`[name="${path}"]`),
+      ]
+    : []
+  const el =
+    candidates.find((node): node is HTMLElement => node instanceof HTMLElement) ||
+    document.getElementById('temp-overseas-submit-error')
+  el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  if (el instanceof HTMLElement && 'focus' in el) {
+    try {
+      el.focus({ preventScroll: true })
+    } catch {
+      /* ignore non-focusable */
+    }
+  }
+}
+
 function DateYmdField({
   id,
   value,
@@ -84,14 +123,16 @@ function DateYmdField({
     setText(isoToYmd(value || ''))
   }, [value])
 
-  function commitText(raw: string) {
+  function commitText(raw: string, syncPartial = false) {
     const iso = ymdToIso(raw)
     if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
       setText(isoToYmd(iso))
       onCommit(iso)
-    } else {
-      onCommit(raw.trim())
+      return
     }
+    // Mobile: commit while typing once complete so submit without blur still works.
+    if (syncPartial) return
+    onCommit(raw.trim())
   }
 
   return (
@@ -103,9 +144,14 @@ function DateYmdField({
           inputMode="numeric"
           placeholder="年/月/日"
           autoComplete="off"
+          enterKeyHint="done"
           className="pr-12"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            const raw = event.target.value
+            setText(raw)
+            commitText(raw, true)
+          }}
           onBlur={() => commitText(text)}
         />
         {/* Visual calendar affordance — not the click target. */}
@@ -319,18 +365,36 @@ export function TempOverseasPage() {
     }
   }
 
+  function onInvalid(errors: FieldErrors<TempOverseasInput>) {
+    const path = firstErrorPath(errors)
+    setError('尚有欄位未完成或格式不符，請檢查標示錯誤的項目後再送出。')
+    window.setTimeout(() => scrollToFormIssue(path), 50)
+  }
+
   async function onSubmit(values: TempOverseasInput) {
     setError(null)
     if (!gate.open) {
       setError(gate.message || '表單目前未開放')
+      scrollToFormIssue(null)
       return
     }
     if (!gate.crypto) {
       setError('加密通道未就緒，請重新整理後再試')
+      scrollToFormIssue(null)
       return
     }
     if (TURNSTILE_SITE_KEY && !turnstileToken) {
-      setError('請先完成人機驗證')
+      setError(
+        turnstileStatus === 'error'
+          ? '人機驗證無法完成。請點「重新驗證」，或改用系統瀏覽器（Chrome／Safari）開啟本頁後再送出。'
+          : '請先完成下方人機驗證（勾選／等待通過）後再送出。',
+      )
+      window.setTimeout(() => {
+        document.getElementById('temp-overseas-turnstile')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        })
+      }, 50)
       return
     }
     try {
@@ -394,6 +458,7 @@ export function TempOverseasPage() {
       setTurnstileToken(null)
       setTurnstileNonce((n) => n + 1)
       setError(err instanceof Error ? err.message : '送出失敗，請稍後再試。')
+      window.setTimeout(() => scrollToFormIssue(null), 50)
     }
   }
 
@@ -476,8 +541,16 @@ export function TempOverseasPage() {
         </ul>
       </section>
 
-      <form className="space-y-10" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        {error ? <ErrorState title="無法送出" message={error} /> : null}
+      <form
+        className="space-y-10"
+        onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+        noValidate
+      >
+        {error ? (
+          <div id="temp-overseas-submit-error">
+            <ErrorState title="無法送出" message={error} />
+          </div>
+        ) : null}
 
         <section className="space-y-4">
           <h2 className="text-section font-semibold print-section-title">一、申請資格</h2>
@@ -1292,7 +1365,7 @@ export function TempOverseasPage() {
               <InlineNotice tone="attention">{gate.message || '表單目前未開放填寫。'}</InlineNotice>
             ) : null}
             {TURNSTILE_SITE_KEY ? (
-              <div className="space-y-2">
+              <div id="temp-overseas-turnstile" className="space-y-2">
                 <p className="text-sm font-medium text-foreground">人機驗證</p>
                 <TurnstileWidget
                   key={turnstileNonce}
@@ -1300,10 +1373,17 @@ export function TempOverseasPage() {
                   onToken={onTurnstileToken}
                   onStatus={onTurnstileStatus}
                 />
+                {!turnstileToken && turnstileStatus !== 'error' ? (
+                  <p className="text-sm text-subtle">
+                    {turnstileStatus === 'loading'
+                      ? '人機驗證載入中，請稍候…'
+                      : '請完成上方驗證後再按送出（部分 Android／App 內建瀏覽器需改用 Chrome 開啟）。'}
+                  </p>
+                ) : null}
                 {turnstileStatus === 'error' ? (
                   <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                     <p>
-                      人機驗證無法載入。請確認網路可連線 Cloudflare，或改用手機熱點後再試。若仍失敗，請聯絡資訊室（分機
+                      人機驗證無法載入。請改用系統瀏覽器（Chrome／Safari）開啟本頁，或切換網路／熱點後再試。若仍失敗，請聯絡課指組（分機
                       1506）。
                     </p>
                     <Button type="button" variant="outline" size="sm" onClick={retryTurnstile}>
@@ -1314,15 +1394,7 @@ export function TempOverseasPage() {
               </div>
             ) : null}
             <div className="flex flex-wrap gap-3">
-              <Button
-                type="submit"
-                disabled={
-                  submitting ||
-                  !gate.open ||
-                  !gate.crypto ||
-                  (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)
-                }
-              >
+              <Button type="submit" disabled={submitting || !gate.open || !gate.crypto}>
                 {submitting ? '送出中…' : '送出申請'}
               </Button>
             </div>

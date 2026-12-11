@@ -22,7 +22,10 @@ function bytesToB64(bytes: Uint8Array): string {
 }
 
 function asBufferSource(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+  // Copy into a fresh ArrayBuffer — some Android WebViews reject views/slices.
+  const copy = new Uint8Array(bytes.byteLength)
+  copy.set(bytes)
+  return copy.buffer
 }
 
 /** Hybrid encrypt JSON payload for Worker decrypt (RSA-OAEP + AES-GCM). */
@@ -32,6 +35,9 @@ export async function encryptTempOverseasPayload(
 ): Promise<TempOverseasEncryptedBody> {
   if (cryptoCfg.enc !== ENC_V1 || cryptoCfg.alg !== 'RSA-OAEP-256+A256GCM') {
     throw new Error('不支援的加密設定，請重新整理頁面')
+  }
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('此瀏覽器不支援加密送出，請改用 Chrome 或 Safari 開啟本頁')
   }
 
   const publicKey = await crypto.subtle.importKey(
