@@ -1,11 +1,18 @@
-# Staff login uses manage.html so LINE/OG previews show「弘愛築夢管理系統」
-# instead of the temporary overseas form title from index.html.
-/hk/m/R7nK2pQx9wLm   /manage.html   200
-/hk/m/R7nK2pQx9wLm/  /manage.html   200
+# Cloudflare Pages pretty-URLs: rewriting to *.html becomes a 308 that DROPS
+# the deep-link path (e.g. /admin/temp-overseas → /manage). Rewrite to the
+# extensionless shell (/manage) so the URL is preserved with status 200.
+#
+# Do NOT add a /* catch-all to / or /index.html — it rewrites /assets/*.js
+# into HTML and the manage SPA cannot boot. Unknown paths use Pages' built-in
+# SPA fallback to index.html (no top-level 404.html).
 
-# Admin SPA must load the manage shell (not the public form bundle).
-/admin               /manage.html   200
-/admin/*             /manage.html   200
+# Staff login — serve manage shell (OG title: 弘愛築夢管理系統)
+/hk/m/R7nK2pQx9wLm   /manage   200
+/hk/m/R7nK2pQx9wLm/  /manage   200
 
-# Everything else → public form SPA shell (apply surface — no admin APIs in JS)
-/*                   /index.html    200
+# Admin SPA deep links — must stay on /admin/* after refresh
+/admin               /manage   200
+/admin/*             /manage   200
+
+# Basename mode when the address bar is under /manage/...
+/manage/*            /manage   200
