@@ -8,7 +8,7 @@ import {
   voidTempOverseas,
   type TempOverseasListColumn,
   type TempOverseasListItem,
-} from '@/features/temp-overseas/api'
+} from '@/features/temp-overseas/admin-api'
 import { cn } from '@/lib/utils'
 
 function cellValue(item: TempOverseasListItem, code: string): string {

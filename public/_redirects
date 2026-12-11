@@ -1,1 +1,11 @@
-/*    /index.html   200
+# Staff login uses manage.html so LINE/OG previews show「弘愛築夢管理系統」
+# instead of the temporary overseas form title from index.html.
+/hk/m/R7nK2pQx9wLm   /manage.html   200
+/hk/m/R7nK2pQx9wLm/  /manage.html   200
+
+# Admin SPA must load the manage shell (not the public form bundle).
+/admin               /manage.html   200
+/admin/*             /manage.html   200
+
+# Everything else → public form SPA shell (apply surface — no admin APIs in JS)
+/*                   /index.html    200

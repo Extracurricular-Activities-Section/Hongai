@@ -47,15 +47,19 @@ function loadTurnstileScript(): Promise<void> {
 export function TurnstileWidget({
   siteKey,
   onToken,
+  onStatus,
 }: {
   siteKey: string
   onToken: (token: string | null) => void
+  /** loading | ready | error — 供表單顯示校園網／重試提示 */
+  onStatus?: (status: 'loading' | 'ready' | 'error') => void
 }) {
   const hostId = useId().replace(/:/g, '')
   const widgetIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
+    onStatus?.('loading')
 
     async function mount() {
       try {
@@ -69,13 +73,23 @@ export function TurnstileWidget({
         }
         widgetIdRef.current = window.turnstile.render(el, {
           sitekey: siteKey,
-          callback: (token) => onToken(token),
+          callback: (token) => {
+            onStatus?.('ready')
+            onToken(token)
+          },
           'expired-callback': () => onToken(null),
-          'error-callback': () => onToken(null),
+          'error-callback': () => {
+            onStatus?.('error')
+            onToken(null)
+          },
           theme: 'light',
         })
+        if (!cancelled) onStatus?.('ready')
       } catch {
-        onToken(null)
+        if (!cancelled) {
+          onStatus?.('error')
+          onToken(null)
+        }
       }
     }
 
@@ -87,7 +101,7 @@ export function TurnstileWidget({
         widgetIdRef.current = null
       }
     }
-  }, [hostId, onToken, siteKey])
+  }, [hostId, onStatus, onToken, siteKey])
 
   return <div id={hostId} className="min-h-[65px]" />
 }

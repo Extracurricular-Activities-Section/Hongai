@@ -1,16 +1,27 @@
 /**
  * Public temporary overseas form submit (no student account writes).
  * POST /api/hk/temp/overseas
+ * GET  /api/hk/temp/overseas/config
  */
 
-import { json, type WorkerEnv } from '../lib/http'
+import { jsonNoStore, type WorkerEnv } from '../lib/http'
+import { encryptPayloadForStorage } from '../lib/temp-overseas-at-rest'
 import { sendTempOverseasSubmitMails } from '../lib/temp-overseas-mail'
 import {
+  decryptTempOverseasBody,
+  getTempOverseasPublicJwk,
+  isEncryptedTempOverseasBody,
+} from '../lib/temp-overseas-crypto'
+import {
   TEMP_OVERSEAS_SCHEMA_VERSION,
+  assertTempOverseasIpRateLimit,
   assertTempOverseasRateLimit,
   clientMeta,
+  getTempOverseasPublicConfig,
   hashIp,
   parseAndValidateTempOverseas,
+  readTempOverseasBodyLimited,
+  requireTempOverseasPepper,
   TempOverseasHttpError,
   verifyTurnstile,
 } from '../lib/temp-overseas'
@@ -24,92 +35,94 @@ export async function handleTempOverseas(
   env: WorkerEnv,
   path: string,
 ): Promise<Response | null> {
+  if (path === '/api/hk/temp/overseas/config' && request.method === 'GET') {
+    return jsonNoStore(getTempOverseasPublicConfig(env, getTempOverseasPublicJwk(env)))
+  }
+
   if (path !== '/api/hk/temp/overseas' || request.method !== 'POST') return null
 
   if (!env.TEMP_OVERSEAS_DB) {
-    return json({ error: 'misconfigured', message: '臨時表單服務未設定' }, { status: 500 })
-  }
-
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return json({ error: 'bad_request', message: '請求格式錯誤' }, { status: 400 })
+    return jsonNoStore({ error: 'misconfigured', message: '臨時表單服務未設定' }, { status: 500 })
   }
 
   const meta = clientMeta(request)
-  const raw = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
 
   try {
-    if (env.HK_TURNSTILE_SECRET_KEY) {
-      const token = String(raw.turnstile_token || '').trim()
-      if (!token) throw new TempOverseasHttpError(400, '請完成驗證')
-      const ok = await verifyTurnstile(token, env.HK_TURNSTILE_SECRET_KEY, meta.ip)
-      if (!ok) throw new TempOverseasHttpError(400, '驗證失敗，請重試')
+    // Throttle before reading / decrypting large bodies.
+    await assertTempOverseasIpRateLimit(env.TEMP_OVERSEAS_DB, meta.ip)
+
+    const rawText = await readTempOverseasBodyLimited(request)
+    let body: unknown
+    try {
+      body = JSON.parse(rawText) as unknown
+    } catch {
+      throw new TempOverseasHttpError(400, '請求格式錯誤')
     }
 
-    const payload = parseAndValidateTempOverseas(body)
-    assertTempOverseasRateLimit(meta.ip, payload.student_no)
+    const gate = getTempOverseasPublicConfig(env, getTempOverseasPublicJwk(env))
+    if (!gate.open) {
+      throw new TempOverseasHttpError(403, gate.message || '表單目前未開放')
+    }
+    if (!gate.crypto) {
+      throw new TempOverseasHttpError(500, '臨時表單服務未設定')
+    }
+    if (!isEncryptedTempOverseasBody(body)) {
+      throw new TempOverseasHttpError(400, '請使用加密通道送出')
+    }
 
-    const pepper = env.HK_IDENTITY_PEPPER || 'temp-overseas-dev'
+    // SEC-005: fail closed — production submissions require Turnstile.
+    const turnstileSecret = env.HK_TURNSTILE_SECRET_KEY?.trim()
+    if (!turnstileSecret) {
+      throw new TempOverseasHttpError(500, '臨時表單服務未設定')
+    }
+
+    const decrypted = await decryptTempOverseasBody(env, body)
+    const raw =
+      decrypted && typeof decrypted === 'object' && !Array.isArray(decrypted)
+        ? (decrypted as Record<string, unknown>)
+        : {}
+
+    const token = String(raw.turnstile_token || '').trim()
+    if (!token) throw new TempOverseasHttpError(400, '請完成驗證')
+    const ok = await verifyTurnstile(token, turnstileSecret, meta.ip)
+    if (!ok) throw new TempOverseasHttpError(400, '驗證失敗，請重試')
+
+    const payload = parseAndValidateTempOverseas(decrypted)
+    await assertTempOverseasRateLimit(env.TEMP_OVERSEAS_DB, meta.ip, payload.student_no)
+
+    const pepper = requireTempOverseasPepper(env.HK_IDENTITY_PEPPER)
     const client_ip_hash = meta.ip ? await hashIp(meta.ip, pepper) : ''
     const now = new Date().toISOString()
-    const payload_json = JSON.stringify(payload)
+    const payload_json = await encryptPayloadForStorage(env, payload)
+    const id = newId()
+    const submitted_at = now
+    const updated_at = now
 
-    const existing = await env.TEMP_OVERSEAS_DB.prepare(
-      `SELECT id, submitted_at FROM temp_overseas_submissions WHERE student_no = ?`,
-    )
-      .bind(payload.student_no)
-      .first<{ id: string; submitted_at: string }>()
-
-    let id: string
-    let submitted_at: string
-    let updated_at: string
-
-    if (existing?.id) {
-      id = existing.id
-      submitted_at = existing.submitted_at
-      updated_at = now
-      await env.TEMP_OVERSEAS_DB.prepare(
+    // Resubmit policy (product): insert new active row; void previous active rows for this student_no.
+    // Accepted residual risk: student_no alone is not strong ownership proof.
+    await env.TEMP_OVERSEAS_DB.batch([
+      env.TEMP_OVERSEAS_DB.prepare(
         `UPDATE temp_overseas_submissions
-         SET payload_json = ?, schema_version = ?, student_confirmed = 1,
-             updated_at = ?, client_ip_hash = ?, user_agent = ?,
-             voided_at = NULL, voided_by_staff_id = NULL
-         WHERE id = ?`,
-      )
-        .bind(
-          payload_json,
-          TEMP_OVERSEAS_SCHEMA_VERSION,
-          updated_at,
-          client_ip_hash,
-          meta.user_agent,
-          id,
-        )
-        .run()
-    } else {
-      id = newId()
-      submitted_at = now
-      updated_at = now
-      await env.TEMP_OVERSEAS_DB.prepare(
+         SET voided_at = ?, voided_by_staff_id = NULL, updated_at = ?
+         WHERE student_no = ? AND voided_at IS NULL`,
+      ).bind(now, now, payload.student_no),
+      env.TEMP_OVERSEAS_DB.prepare(
         `INSERT INTO temp_overseas_submissions (
            id, student_no, payload_json, schema_version, student_confirmed,
            submitted_at, updated_at, client_ip_hash, user_agent
          ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
-      )
-        .bind(
-          id,
-          payload.student_no,
-          payload_json,
-          TEMP_OVERSEAS_SCHEMA_VERSION,
-          submitted_at,
-          updated_at,
-          client_ip_hash,
-          meta.user_agent,
-        )
-        .run()
-    }
+      ).bind(
+        id,
+        payload.student_no,
+        payload_json,
+        TEMP_OVERSEAS_SCHEMA_VERSION,
+        submitted_at,
+        updated_at,
+        client_ip_hash,
+        meta.user_agent,
+      ),
+    ])
 
-    // Best-effort confirmation emails (applicant + staff). Never fail the submit.
     try {
       await sendTempOverseasSubmitMails(env, payload, { submitted_at, updated_at })
     } catch (mailError) {
@@ -119,7 +132,7 @@ export async function handleTempOverseas(
       )
     }
 
-    return json({
+    return jsonNoStore({
       ok: true,
       student_no: payload.student_no,
       submitted_at,
@@ -127,9 +140,15 @@ export async function handleTempOverseas(
     })
   } catch (error) {
     if (error instanceof TempOverseasHttpError) {
-      return json({ error: 'bad_request', message: error.message }, { status: error.status })
+      const code =
+        error.status === 429
+          ? 'rate_limited'
+          : error.status === 413
+            ? 'payload_too_large'
+            : 'bad_request'
+      return jsonNoStore({ error: code, message: error.message }, { status: error.status })
     }
     console.error('[temp-overseas] submit failed', error instanceof Error ? error.name : 'unknown')
-    return json({ error: 'server_error', message: '送出失敗，請稍後再試' }, { status: 500 })
+    return jsonNoStore({ error: 'server_error', message: '送出失敗，請稍後再試' }, { status: 500 })
   }
 }

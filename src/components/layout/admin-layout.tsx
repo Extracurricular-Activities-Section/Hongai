@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useBackofficeAuth } from '@/features/auth/backoffice/context'
 import { getStaffUnreadNotificationCount } from '@/features/notifications/api'
+import { STAFF_LOGIN_PATH } from '@/features/temp-overseas/public-path'
 import { cn } from '@/lib/utils'
 
 interface AdminNavLink {
@@ -276,7 +277,7 @@ export function AdminLayout() {
 
   async function handleLogout() {
     await logout()
-    navigate('/admin/login', { replace: true })
+    navigate(STAFF_LOGIN_PATH, { replace: true })
   }
 
   return (
