@@ -14,7 +14,7 @@
 |----|------|---------------------|----------|
 | SEC-001 | Transport Security | PARTIALLY_CONFIRMED → 已強化 | HTTPS／CSP／XFO 既有；補 HSTS、API `Cache-Control: no-store` |
 | SEC-002 | Sensitive Data Encryption | CONFIRMED（庫存明文）→ 已強化 | 傳輸層 hybrid 既有；本分支新增 AES-256-GCM **at-rest** |
-| SEC-003 | Submission Integrity | CONFIRMED → 已強化 | 同學號可強制作廢他人有效件；改為 **409 拒絕重複有效件** |
+| SEC-003 | Submission Integrity | CONFIRMED → **產品接受殘餘風險** | 同學號再送仍會作廢舊有效件（營運要求維持此流程） |
 | SEC-004 | Admin API Authorization | PARTIALLY_CONFIRMED → 已強化 | `requireStaff` 已存在；補 no-store、unvoid 互斥 |
 | SEC-005 | Turnstile Enforcement | CONFIRMED → 已強化 | 先前依 secret 有無 fail-open；改為**缺 secret 即 500** |
 | SEC-006 | Distributed Rate Limiting | PARTIALLY_CONFIRMED → 已強化 | D1 限流已存在；改為解密前先 IP 限流；註明非全球絕對一致 |
@@ -45,13 +45,13 @@
 - **severity**：P0
 - **verification_status**：CONFIRMED
 - **affected_file**：`workers/hk-api/src/routes/temp-overseas.ts`
-- **line_range**：強化前 `UPDATE … voided_at` + `INSERT`
-- **evidence**：公開 POST 以 `student_no` 作廢所有有效列後插入新列
+- **line_range**：`UPDATE … voided_at` + `INSERT`（再送政策）
+- **evidence**：公開 POST 以 `student_no` 作廢有效列後插入新列
 - **security_impact**：攻擊者通過 Turnstile 後可用被害者學號取代有效申請
-- **remediation**：有效件存在則 **HTTP 409**；需職員作廢後再送
-- **implementation_status**：已實作（**工作流程變更**：不再自動作廢）
-- **test_result**：邏輯審查；建議 staging 手動驗證 409
-- **residual_risk**：仍可對未申請學號灌資料（受 Turnstile／限流約束）
+- **remediation**：建議改 409 或 Email OTP；**產品決定維持自動作廢＋新增**
+- **implementation_status**：**未採用 409**（依營運指示保留原流程）；風險保留為 residual
+- **test_result**：N/A（行為維持）
+- **residual_risk**：同學號非強所有權證明；依賴 Turnstile／限流降低濫用
 - **free_plan_compatibility**：相容
 
 ### FIND-003 — Turnstile fail-open（SEC-005）

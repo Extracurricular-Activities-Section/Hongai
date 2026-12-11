@@ -14,14 +14,14 @@
 
 | 項目 | 舊行為 | 新行為 |
 |------|--------|--------|
-| 同學號再送 | 自動作廢舊有效件並新增 | **HTTP 409**；需職員先作廢 |
+| 同學號再送 | 自動作廢舊有效件並新增 | **維持產品行為**：新送出＋舊有效件自動作廢（殘餘風險已記錄） |
 | Turnstile | secret 缺失則略過 | secret 缺失 → **500**（fail closed） |
 | 確認信 | 幾乎全欄位 | 最小通知（無身分證／身障／附件） |
 
 ## 主要程式變更
 
 - `workers/hk-api/src/lib/temp-overseas-at-rest.ts` — at-rest 加解密  
-- `workers/hk-api/src/routes/temp-overseas.ts` — 限流順序、409、Turnstile 強制、at-rest 寫入  
+- `workers/hk-api/src/routes/temp-overseas.ts` — 限流順序、Turnstile 強制、at-rest 寫入、再送作廢舊件  
 - `workers/hk-api/src/routes/admin-temp-overseas.ts` — 解密讀取、unvoid 互斥、no-store  
 - `workers/hk-api/src/lib/temp-overseas.ts` — 附件 magic bytes、body 上限、HMAC IP  
 - `workers/hk-api/src/lib/temp-overseas-mail.ts` — 郵件最小化  

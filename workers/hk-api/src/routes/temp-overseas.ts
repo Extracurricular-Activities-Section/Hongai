@@ -90,21 +90,6 @@ export async function handleTempOverseas(
     const payload = parseAndValidateTempOverseas(decrypted)
     await assertTempOverseasRateLimit(env.TEMP_OVERSEAS_DB, meta.ip, payload.student_no)
 
-    // SEC-003: student_no alone is not ownership — reject while an active row exists.
-    const existingActive = await env.TEMP_OVERSEAS_DB.prepare(
-      `SELECT id FROM temp_overseas_submissions
-       WHERE student_no = ? AND voided_at IS NULL
-       LIMIT 1`,
-    )
-      .bind(payload.student_no)
-      .first<{ id: string }>()
-    if (existingActive?.id) {
-      throw new TempOverseasHttpError(
-        409,
-        '此學號已有有效申請。如需更正，請洽課指組（分機 1506）作廢後再送。',
-      )
-    }
-
     const pepper = requireTempOverseasPepper(env.HK_IDENTITY_PEPPER)
     const client_ip_hash = meta.ip ? await hashIp(meta.ip, pepper) : ''
     const now = new Date().toISOString()
@@ -113,13 +98,20 @@ export async function handleTempOverseas(
     const submitted_at = now
     const updated_at = now
 
-    await env.TEMP_OVERSEAS_DB.prepare(
-      `INSERT INTO temp_overseas_submissions (
-         id, student_no, payload_json, schema_version, student_confirmed,
-         submitted_at, updated_at, client_ip_hash, user_agent
-       ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
-    )
-      .bind(
+    // Resubmit policy (product): insert new active row; void previous active rows for this student_no.
+    // Accepted residual risk: student_no alone is not strong ownership proof.
+    await env.TEMP_OVERSEAS_DB.batch([
+      env.TEMP_OVERSEAS_DB.prepare(
+        `UPDATE temp_overseas_submissions
+         SET voided_at = ?, voided_by_staff_id = NULL, updated_at = ?
+         WHERE student_no = ? AND voided_at IS NULL`,
+      ).bind(now, now, payload.student_no),
+      env.TEMP_OVERSEAS_DB.prepare(
+        `INSERT INTO temp_overseas_submissions (
+           id, student_no, payload_json, schema_version, student_confirmed,
+           submitted_at, updated_at, client_ip_hash, user_agent
+         ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+      ).bind(
         id,
         payload.student_no,
         payload_json,
@@ -128,8 +120,8 @@ export async function handleTempOverseas(
         updated_at,
         client_ip_hash,
         meta.user_agent,
-      )
-      .run()
+      ),
+    ])
 
     try {
       await sendTempOverseasSubmitMails(env, payload, { submitted_at, updated_at })
@@ -151,11 +143,9 @@ export async function handleTempOverseas(
       const code =
         error.status === 429
           ? 'rate_limited'
-          : error.status === 409
-            ? 'conflict'
-            : error.status === 413
-              ? 'payload_too_large'
-              : 'bad_request'
+          : error.status === 413
+            ? 'payload_too_large'
+            : 'bad_request'
       return jsonNoStore({ error: code, message: error.message }, { status: error.status })
     }
     console.error('[temp-overseas] submit failed', error instanceof Error ? error.name : 'unknown')

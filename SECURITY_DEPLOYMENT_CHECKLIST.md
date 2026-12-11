@@ -6,7 +6,6 @@
 ## 0. 部署前 blockers
 
 - [ ] 已審核 `SECURITY_AUDIT.md`／`SECURITY_HARDENING.md`  
-- [ ] 營運同意 **同學號再送改為 409**（不再自動作廢）  
 - [ ] 已準備 `HK_TEMP_OVERSEAS_DATA_KEY`（見下）  
 - [ ] 確認 `HK_TURNSTILE_SECRET_KEY`、`HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK`、`HK_IDENTITY_PEPPER` 仍存在於 Worker `hongai`  
 - [ ] PR 審查通過；CI（typecheck／lint／build／secrets scan）綠燈  
@@ -52,7 +51,7 @@ npx wrangler secret put HK_TEMP_OVERSEAS_DATA_KEY --name hongai
 | Worker | 於 Cloudflare Dashboard 回滾至上一 Version ID |
 | Pages | 部署前一成功 deployment |
 | 資料 | **不要**刪 D1；新密文列需對應 DATA_KEY；遺失 DATA_KEY 將無法解密新列 |
-| 行為回滾 409 | 需還原舊版 Worker 程式（自動作廢邏輯）— 僅在風險接受下執行 |
+| 再送作廢行為 | 目前維持「新送＋舊有效件作廢」；若要改嚴格 409 需另開變更 |
 
 ## 5. 舊明文列
 
@@ -69,6 +68,6 @@ npx wrangler secret put HK_TEMP_OVERSEAS_DATA_KEY --name hongai
 - [ ] `GET /api/hk/temp/overseas/config` → `crypto` 存在、`open` 正確  
 - [ ] 明文 POST → 400  
 - [ ] 完整加密送出 → 成功；後台可見完整欄位  
-- [ ] 同學生號再送 → 409  
+- [ ] 同學生號再送 → 新件成功、舊有效件作廢  
 - [ ] 未登入 admin API → 401  
 - [ ] CSV 下載 `Cache-Control: no-store`  
