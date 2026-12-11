@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 
 import { AuthCard } from '@/components/common/auth-card'
 import { Field } from '@/components/common/field'
@@ -10,18 +10,24 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { loginStaff } from '@/features/auth/backoffice/api'
 import { useBackofficeAuth } from '@/features/auth/backoffice/context'
+import { STUDENT_LOGIN_PATH } from '@/features/temp-overseas/public-path'
 import { staffLoginSchema, type StaffLoginInput } from '@/lib/validation'
 
 export function AdminLoginPage() {
-  const navigate = useNavigate()
   const { isAuthenticated, ready } = useBackofficeAuth()
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    document.title = '弘愛築夢管理系統'
+  }, [])
 
   const form = useForm<StaffLoginInput>({
     resolver: zodResolver(staffLoginSchema),
     defaultValues: { email: '', password: '' },
   })
 
+  // After loginStaff updates authStore, context onChange flips isAuthenticated → redirect here.
+  // Imperative navigate() raced the React state update and bounced back to login.
   if (ready && isAuthenticated) {
     return <Navigate to="/admin" replace />
   }
@@ -30,7 +36,6 @@ export function AdminLoginPage() {
     setError(null)
     try {
       await loginStaff(values)
-      navigate('/admin', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : '登入失敗，請確認資料後再試。')
     }
@@ -58,12 +63,12 @@ export function AdminLoginPage() {
           title="管理系統登入"
           description="承辦與管理員專用入口，與學生申請系統完全分離。"
           footer={
-            <Link
-              to="/login"
+            <a
+              href={STUDENT_LOGIN_PATH}
               className="rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-accent-strong"
             >
               返回學生登入
-            </Link>
+            </a>
           }
         >
           <form className="space-y-5" onSubmit={form.handleSubmit(onSubmit)} noValidate>

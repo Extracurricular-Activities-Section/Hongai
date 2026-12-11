@@ -54,7 +54,7 @@ function publicStudentRecord(record: Record<string, unknown>): Record<string, un
     tokenKey,
     expand,
     collectionId,
-    collectionName,
+    collectionName: _collectionName,
     ...safe
   } = record
   void identity_encrypted
@@ -64,7 +64,12 @@ function publicStudentRecord(record: Record<string, unknown>): Record<string, un
   void tokenKey
   void expand
   void collectionId
-  void collectionName
+  void _collectionName
+  // SPA auth context keys off collectionName; omitting it breaks post-login redirect.
+  safe.collectionName = 'hk_students'
+  if (typeof collectionId === 'string' && collectionId) {
+    safe.collectionId = collectionId
+  }
   return safe
 }
 

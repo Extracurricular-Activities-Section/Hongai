@@ -45,7 +45,10 @@ export async function loginStudent(input: StudentLoginInput): Promise<void> {
       method: 'POST',
       body: input,
     })
-    studentPb.authStore.save(data.token, data.record)
+    studentPb.authStore.save(data.token, {
+      ...data.record,
+      collectionName: data.record.collectionName || 'hk_students',
+    })
   } catch (error) {
     throw mapAuthError(error, '登入失敗，請確認資料後再試。')
   }

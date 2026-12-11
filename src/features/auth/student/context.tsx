@@ -15,7 +15,8 @@ const StudentAuthContext = createContext<StudentAuthContextValue | null>(null)
 
 function readState(): StudentAuthState {
   const record = studentPb.authStore.record
-  const valid = studentPb.authStore.isValid && record?.collectionName === 'hk_students'
+  const collectionOk = !record?.collectionName || record.collectionName === 'hk_students'
+  const valid = studentPb.authStore.isValid && Boolean(record?.id) && collectionOk
   return {
     isAuthenticated: valid,
     studentId: valid ? (record?.id ?? null) : null,

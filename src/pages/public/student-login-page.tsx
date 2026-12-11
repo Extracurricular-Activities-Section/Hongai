@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 
 import { AuthCard } from '@/components/common/auth-card'
 import { Field } from '@/components/common/field'
@@ -14,7 +14,6 @@ import { TEMP_OVERSEAS_PUBLIC_PATH } from '@/features/temp-overseas/public-path'
 import { studentLoginSchema, type StudentLoginInput } from '@/lib/validation'
 
 export function StudentLoginPage() {
-  const navigate = useNavigate()
   const { isAuthenticated, ready } = useStudentAuth()
   const [error, setError] = useState<string | null>(null)
 
@@ -31,7 +30,7 @@ export function StudentLoginPage() {
     setError(null)
     try {
       await loginStudent(values)
-      navigate('/student', { replace: true })
+      // Let isAuthenticated Navigate handle redirect (avoids authStore/React race).
     } catch (err) {
       setError(err instanceof Error ? err.message : '登入失敗，請確認資料後再試。')
     }

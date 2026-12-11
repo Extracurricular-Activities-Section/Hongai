@@ -29,8 +29,11 @@ export async function loginStaff(input: StaffLoginInput): Promise<StaffUser> {
           body: input,
         },
       )
-      staffPb.authStore.save(data.token, data.record)
-      const record = data.record
+      const record = {
+        ...data.record,
+        collectionName: data.record.collectionName || 'hk_staff_users',
+      } as StaffUser & RecordModel
+      staffPb.authStore.save(data.token, record)
       if (!record.active || (!record.is_staff && !record.is_admin)) {
         staffPb.authStore.clear()
         throw new Error('登入失敗，請確認帳號狀態與權限。')

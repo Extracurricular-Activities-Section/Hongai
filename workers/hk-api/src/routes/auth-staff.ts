@@ -25,14 +25,14 @@ function publicStaffRecord(record: Row): Row {
     tokenKey,
     expand,
     collectionId,
-    collectionName,
+    collectionName: _collectionName,
     ...safe
   } = record
   void password
   void tokenKey
   void expand
   void collectionId
-  void collectionName
+  void _collectionName
   const permissions = obj(safe.permissions_json)
   if ('revoked_token_fps' in permissions) {
     const { revoked_token_fps: _revoked, ...rest } = permissions
@@ -41,6 +41,12 @@ function publicStaffRecord(record: Row): Row {
   }
   if (typeof record.can_decide_funding === 'boolean') {
     safe.can_decide_funding = record.can_decide_funding
+  }
+  // Keep collectionName so the SPA authStore treats the session as authenticated.
+  // Stripping it made login succeed then bounce back to /admin/login until refresh.
+  safe.collectionName = 'hk_staff_users'
+  if (typeof collectionId === 'string' && collectionId) {
+    safe.collectionId = collectionId
   }
   return safe
 }
