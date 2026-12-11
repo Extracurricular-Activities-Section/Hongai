@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CalendarDays } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form'
 import { Field } from '@/components/common/field'
 import { ErrorState, InlineNotice } from '@/components/common/states'
@@ -79,7 +79,6 @@ function DateYmdField({
   onCommit: (iso: string) => void
 }) {
   const [text, setText] = useState(() => isoToYmd(value || ''))
-  const pickerRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setText(isoToYmd(value || ''))
@@ -95,17 +94,6 @@ function DateYmdField({
     }
   }
 
-  function openPicker() {
-    const el = pickerRef.current
-    if (!el) return
-    if (!value) el.value = DATE_PICKER_DEFAULT
-    try {
-      el.showPicker()
-    } catch {
-      el.click()
-    }
-  }
-
   return (
     <>
       <div className="relative print:hidden">
@@ -115,17 +103,27 @@ function DateYmdField({
           inputMode="numeric"
           placeholder="年/月/日"
           autoComplete="off"
-          className="pr-11"
+          className="pr-12"
           value={text}
           onChange={(event) => setText(event.target.value)}
           onBlur={() => commitText(text)}
         />
-        <input
-          ref={pickerRef}
-          type="date"
-          tabIndex={-1}
+        {/* Visual calendar affordance — not the click target. */}
+        <span
+          className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-12 items-center justify-center text-subtle"
           aria-hidden
-          className="pointer-events-none absolute h-px w-px opacity-0"
+        >
+          <CalendarDays className="size-4" />
+        </span>
+        {/*
+          Native date input overlays the icon so the tap/click is a direct
+          user gesture on type=date. showPicker()/proxy click() from a sibling
+          button fails on many mobile browsers (especially iOS Safari).
+        */}
+        <input
+          type="date"
+          aria-label="開啟日期選單"
+          className="absolute inset-y-0 right-0 z-10 w-12 cursor-pointer opacity-0"
           value={value || DATE_PICKER_DEFAULT}
           onChange={(event) => {
             const next = event.target.value
@@ -134,14 +132,6 @@ function DateYmdField({
             onCommit(next)
           }}
         />
-        <button
-          type="button"
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-subtle hover:text-foreground"
-          aria-label="開啟日期選單"
-          onClick={openPicker}
-        >
-          <CalendarDays className="size-4" aria-hidden />
-        </button>
       </div>
       <p className="hidden print:block text-sm text-foreground">{value ? isoToYmd(value) : '—'}</p>
     </>
