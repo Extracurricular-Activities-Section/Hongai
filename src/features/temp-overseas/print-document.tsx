@@ -194,36 +194,39 @@ export function TempOverseasPrintDocument({
             />
           </tbody>
         </table>
-        <table className="to-print-sign-table">
-          <colgroup>
-            <col className="sign-label" />
-            <col />
-          </colgroup>
-          <tbody>
-            <tr>
-              <th scope="row">申請學生簽名：</th>
-              <td className="to-print-sign-space" aria-hidden />
-            </tr>
-            <tr>
-              <th scope="row">系輔導老師確認：</th>
-              <td>
-                <ul>
-                  <li>□ 1. 已檢視學生規劃確實可行。</li>
-                  <li>□ 2. 學生規劃執行期間填寫正確。</li>
-                  <li>□ 3. 學生各項補助金額加總正確。</li>
-                </ul>
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">系輔導老師意見：</th>
-              <td className="to-print-sign-space" aria-hidden />
-            </tr>
-            <tr>
-              <th scope="row">系輔導老師簽名：</th>
-              <td className="to-print-sign-space" aria-hidden />
-            </tr>
-          </tbody>
-        </table>
+        {/* Student → counselor signature block: keep as one unbreakable unit */}
+        <div className="to-print-sign-keep">
+          <table className="to-print-sign-table">
+            <colgroup>
+              <col className="sign-label" />
+              <col />
+            </colgroup>
+            <tbody>
+              <tr>
+                <th scope="row">申請學生簽名：</th>
+                <td className="to-print-sign-space" aria-hidden />
+              </tr>
+              <tr>
+                <th scope="row">系輔導老師確認：</th>
+                <td>
+                  <ul>
+                    <li>□ 1. 已檢視學生規劃確實可行。</li>
+                    <li>□ 2. 學生規劃執行期間填寫正確。</li>
+                    <li>□ 3. 學生各項補助金額加總正確。</li>
+                  </ul>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">系輔導老師意見：</th>
+                <td className="to-print-sign-space" aria-hidden />
+              </tr>
+              <tr>
+                <th scope="row">系輔導老師簽名：</th>
+                <td className="to-print-sign-space" aria-hidden />
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </article>
   )
