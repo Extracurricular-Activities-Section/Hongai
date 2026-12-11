@@ -34,7 +34,7 @@ import {
 } from '@/lib/validation/temp-overseas'
 
 const selectClassName =
-  'flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm'
+  'flex h-10 w-full rounded-md border border-border bg-background px-3 text-base md:text-sm'
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || ''
 /** 列印／另存為 PDF 時 document.title 作為預設檔名 */
@@ -521,7 +521,7 @@ export function TempOverseasPage() {
             >
               <select
                 id="disability_level"
-                className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                className={selectClassName}
                 {...form.register('disability_level')}
               >
                 <option value="">請選擇</option>
@@ -542,7 +542,7 @@ export function TempOverseasPage() {
             >
               <select
                 id="weak_aid_level"
-                className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                className={selectClassName}
                 {...form.register('weak_aid_level')}
               >
                 <option value="">請選擇</option>
@@ -685,7 +685,7 @@ export function TempOverseasPage() {
             <Field id="gender" label="性別" required error={form.formState.errors.gender?.message}>
               <select
                 id="gender"
-                className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                className={selectClassName}
                 {...form.register('gender')}
               >
                 <option value="">請選擇</option>
