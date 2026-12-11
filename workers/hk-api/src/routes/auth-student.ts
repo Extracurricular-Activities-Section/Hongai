@@ -41,6 +41,23 @@ function normalizeLast4(value: unknown): string {
   return String(value || '').trim().toUpperCase()
 }
 
+/** Length-bounded email check without backtracking regex (CodeQL js/polynomial-redos). */
+function isSimpleEmail(email: string): boolean {
+  if (email.length < 3 || email.length > 254 || /\s/.test(email)) return false
+  const at = email.indexOf('@')
+  if (at < 1 || at !== email.lastIndexOf('@')) return false
+  const local = email.slice(0, at)
+  const domain = email.slice(at + 1)
+  if (!local || !domain || local.length > 64 || domain.length > 255) return false
+  const dot = domain.lastIndexOf('.')
+  return dot > 0 && dot < domain.length - 1
+}
+
+/** Escape PocketBase filter string literals (backslash before quote). */
+function escapePbFilterValue(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
 function studentInternalEmail(studentNo: string): string {
   return `hk.${encodeURIComponent(studentNo.toLowerCase())}@students.hongai.internal`
 }
@@ -234,7 +251,7 @@ export async function handleStudentAuth(
         { status: 400 },
       )
     }
-    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+    if (contactEmail && !isSimpleEmail(contactEmail)) {
       return json({ error: 'bad_request', message: '請輸入有效 Email' }, { status: 400 })
     }
 
@@ -269,7 +286,7 @@ export async function handleStudentAuth(
     try {
       const existing = await pb
         .collection('hk_students')
-        .getFirstListItem(`student_no="${studentNo.replace(/"/g, '\\"')}"`)
+        .getFirstListItem(`student_no="${escapePbFilterValue(studentNo)}"`)
         .catch(() => null)
 
       // FIX-01: never overwrite password / identity / contact on an existing account.

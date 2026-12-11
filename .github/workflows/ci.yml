@@ -2,8 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master, main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   quality:
@@ -23,4 +26,8 @@ jobs:
       - run: npm run notification:smoke
       - run: npm run attachment:smoke
       - run: npm audit --audit-level=high
+      - run: npm --prefix workers/hk-api ci
+      - run: npm --prefix workers/hk-api audit --audit-level=high
+      - run: npm --prefix workers/hk-pdf ci
+      - run: npm --prefix workers/hk-pdf audit --audit-level=high
         # Does not connect to production PocketBase or send email
