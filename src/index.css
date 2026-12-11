@@ -239,10 +239,19 @@ html.pdf-export .print-avoid-break {
     page-break-after: avoid;
   }
 
-  /* Label + control stay together; grids often ignore break-inside on children. */
+  /*
+   * Prefer keeping a small field together, but never block fragmentation so
+   * hard that mobile PDF engines clip content or emit a trailing blank page.
+   * Temp-overseas print CSS further forces auto breaks inside the sheet.
+   */
   .print-field-unit {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .temp-overseas-sheet .print-field-unit {
+    break-inside: auto;
+    page-break-inside: auto;
   }
 
   .print-table th {

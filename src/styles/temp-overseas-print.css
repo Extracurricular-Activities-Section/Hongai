@@ -1,8 +1,8 @@
 /*
  * 臨時海外研修表：列印／另存 PDF。
- * 目標：手機與電腦輸出同一套 A4 版面（不受螢幕寬度／斷點影響）。
- * 字體：英數 Arial；中文優先 Arial Unicode MS，再回退系統黑體。
- * 框線：一律 1px solid #000。
+ * - 所有裝置同一套白底黑字 A4
+ * - 禁止有色底／有色框（僅黑線）
+ * - 避免手機裁切欄位、文末空白頁
  */
 
 .temp-overseas-sheet {
@@ -13,22 +13,36 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm;
+    margin: 12mm;
   }
 
-  /*
-   * Force an A4 content width so mobile Safari/Chrome do not reflow the form
-   * with phone breakpoints (sm/md) during print. Scoped to this form only.
-   */
+  html,
+  body,
+  #root {
+    background: #fff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Do NOT force a fixed mm width — that clips fields on mobile PDF engines. */
   html:has(.temp-overseas-sheet),
   html:has(.temp-overseas-sheet) body,
   html:has(.temp-overseas-sheet) #root {
-    width: 190mm !important;
-    max-width: 190mm !important;
-    min-width: 190mm !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .min-h-screen,
+  .min-h-full,
+  .flex-1 {
+    min-height: 0 !important;
+    height: auto !important;
+    flex: none !important;
   }
 
   .temp-overseas-sheet,
@@ -37,23 +51,28 @@
     color: #000 !important;
     box-shadow: none !important;
     text-shadow: none !important;
+    background-image: none !important;
+    /* White paper only — kill card / muted / soft tints */
+    background-color: #fff !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    overflow: visible !important;
   }
 
   .temp-overseas-sheet {
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
-    padding: 0 !important;
-    font-size: 10.5pt !important;
-    line-height: 1.4 !important;
+    padding: 0 0 0 0 !important;
+    font-size: 10pt !important;
+    line-height: 1.35 !important;
+    break-after: avoid-page !important;
+    page-break-after: avoid !important;
   }
 
-  /* Typography — fixed pt sizes (ignore rem / responsive text-* utilities) */
   .temp-overseas-sheet h1,
   .temp-overseas-sheet .text-page {
-    font-size: 14pt !important;
+    font-size: 13pt !important;
     line-height: 1.25 !important;
     letter-spacing: 0 !important;
     font-weight: 700 !important;
@@ -63,7 +82,7 @@
   .temp-overseas-sheet h3,
   .temp-overseas-sheet .text-section,
   .temp-overseas-sheet legend {
-    font-size: 12pt !important;
+    font-size: 11pt !important;
     line-height: 1.3 !important;
     letter-spacing: 0 !important;
     font-weight: 700 !important;
@@ -81,46 +100,107 @@
   .temp-overseas-sheet dt,
   .temp-overseas-sheet th,
   .temp-overseas-sheet td {
-    font-size: 10.5pt !important;
-    line-height: 1.4 !important;
+    font-size: 10pt !important;
+    line-height: 1.35 !important;
   }
 
-  /* Spacing — same on every device */
   .temp-overseas-sheet.space-y-10 > :not([hidden]) ~ :not([hidden]),
   .temp-overseas-sheet .space-y-10 > :not([hidden]) ~ :not([hidden]) {
-    margin-top: 10pt !important;
+    margin-top: 8pt !important;
   }
 
   .temp-overseas-sheet .space-y-6 > :not([hidden]) ~ :not([hidden]),
-  .temp-overseas-sheet.space-y-6 > :not([hidden]) ~ :not([hidden]),
   .temp-overseas-sheet .space-y-4 > :not([hidden]) ~ :not([hidden]),
   .temp-overseas-sheet .space-y-3 > :not([hidden]) ~ :not([hidden]),
   .temp-overseas-sheet .space-y-2 > :not([hidden]) ~ :not([hidden]) {
-    margin-top: 6pt !important;
+    margin-top: 5pt !important;
   }
 
   .temp-overseas-sheet .p-5,
-  .temp-overseas-sheet .p-4 {
-    padding: 8pt !important;
+  .temp-overseas-sheet .p-4,
+  .temp-overseas-sheet .px-3,
+  .temp-overseas-sheet .px-5,
+  .temp-overseas-sheet .py-2,
+  .temp-overseas-sheet .py-3,
+  .temp-overseas-sheet .py-4 {
+    padding: 4pt 6pt !important;
   }
 
   .temp-overseas-sheet .gap-4,
   .temp-overseas-sheet .gap-3,
   .temp-overseas-sheet .gap-2 {
-    gap: 6pt !important;
+    gap: 5pt !important;
   }
 
-  /*
-   * Grids: always one column in print (matches existing print:grid-cols-1),
-   * regardless of whether the phone viewport is below the sm/md breakpoint.
-   */
   .temp-overseas-sheet .grid {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
     align-items: start !important;
+    width: 100% !important;
   }
 
-  /* 統一框線：輸入、選單、卡片、表格 */
+  /*
+   * Large avoid-break blocks cause clipped fields + trailing blank pages on
+   * mobile PDF. Allow normal fragmentation; keep small field stacks intact
+   * only when they fit.
+   */
+  .temp-overseas-sheet .print-avoid-break,
+  .temp-overseas-sheet .print-field-unit,
+  .temp-overseas-sheet .print\:break-inside-avoid,
+  .temp-overseas-sheet [class*='break-inside-avoid'] {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  .temp-overseas-sheet .print-last-block {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .temp-overseas-sheet > :last-child {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  /* Black hairline only — no colored / tinted frames */
+  .temp-overseas-sheet aside,
+  .temp-overseas-sheet section,
+  .temp-overseas-sheet fieldset,
+  .temp-overseas-sheet .rounded-lg,
+  .temp-overseas-sheet .rounded-md,
+  .temp-overseas-sheet .border,
+  .temp-overseas-sheet .border-border,
+  .temp-overseas-sheet .bg-card,
+  .temp-overseas-sheet .bg-surface-muted,
+  .temp-overseas-sheet [class*='bg-surface'],
+  .temp-overseas-sheet [class*='bg-card'],
+  .temp-overseas-sheet [class*='bg-destructive'],
+  .temp-overseas-sheet [class*='bg-warning'],
+  .temp-overseas-sheet [class*='bg-success'],
+  .temp-overseas-sheet [class*='bg-info'] {
+    background: #fff !important;
+    background-color: #fff !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .temp-overseas-sheet section.rounded-lg.border,
+  .temp-overseas-sheet .rounded-lg.border,
+  .temp-overseas-sheet .rounded-md.border {
+    border: var(--to-print-border) !important;
+  }
+
+  /* Section VI confirmation card: no decorative frame in print */
+  .temp-overseas-sheet section.print\:border-0,
+  .temp-overseas-sheet section.border.print\:border-0 {
+    border: none !important;
+    padding: 0 !important;
+  }
+
   .temp-overseas-sheet input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
       [type='date']
     ):not([type='hidden']),
@@ -133,13 +213,14 @@
     box-shadow: none !important;
     -webkit-appearance: none !important;
     appearance: none !important;
-    font-size: 10.5pt !important;
-    line-height: 1.35 !important;
+    font-size: 10pt !important;
+    line-height: 1.3 !important;
     min-height: 0 !important;
     height: auto !important;
-    padding: 3pt 5pt !important;
+    padding: 2pt 4pt !important;
     width: 100% !important;
     max-width: 100% !important;
+    box-sizing: border-box !important;
     color-scheme: only light;
   }
 
@@ -147,49 +228,38 @@
   .temp-overseas-sheet input.h-10,
   .temp-overseas-sheet select.h-10 {
     height: auto !important;
-    min-height: 20pt !important;
+    min-height: 18pt !important;
   }
 
   .temp-overseas-sheet textarea {
-    min-height: 48pt !important;
+    min-height: 36pt !important;
   }
 
-  /* Native date overlay / picker chrome — screen only */
   .temp-overseas-sheet input[type='date'] {
     display: none !important;
   }
 
-  .temp-overseas-sheet aside,
-  .temp-overseas-sheet section.rounded-lg,
-  .temp-overseas-sheet .rounded-lg.border,
-  .temp-overseas-sheet .rounded-md.border {
-    border: var(--to-print-border) !important;
-    border-radius: 0 !important;
-    background: #fff !important;
-  }
-
-  /* 一般表格：只畫儲存格框，避免 table+td 雙重邊框變粗 */
   .temp-overseas-sheet table {
     width: 100% !important;
+    max-width: 100% !important;
     border-collapse: collapse !important;
     border-spacing: 0 !important;
     border: none !important;
     outline: none !important;
+    table-layout: fixed !important;
   }
 
   .temp-overseas-sheet table th,
   .temp-overseas-sheet table td {
     border: var(--to-print-border) !important;
     background: #fff !important;
-    vertical-align: middle;
-    font-size: 10.5pt !important;
-    padding: 4pt 6pt !important;
+    vertical-align: top;
+    font-size: 10pt !important;
+    padding: 3pt 5pt !important;
+    word-wrap: break-word !important;
+    overflow-wrap: anywhere !important;
   }
 
-  /*
-   * 簽核表：Chrome 列印若對 <tr> 做 break-inside:avoid，
-   * collapse 垂直線會斷成階梯。改用 separate + 單邊框線。
-   */
   .temp-overseas-sheet table.temp-overseas-sign-table {
     border-collapse: separate !important;
     border-spacing: 0 !important;
@@ -199,7 +269,7 @@
   }
 
   .temp-overseas-sheet table.temp-overseas-sign-table col.sign-label {
-    width: 9.5rem;
+    width: 28% !important;
   }
 
   .temp-overseas-sheet table.temp-overseas-sign-table th,
@@ -228,26 +298,28 @@
 
   .temp-overseas-sheet input[type='radio'],
   .temp-overseas-sheet input[type='checkbox'] {
-    width: 11pt !important;
-    height: 11pt !important;
+    width: 10pt !important;
+    height: 10pt !important;
     margin: 0 !important;
     vertical-align: middle;
     accent-color: #000;
+    background: #fff !important;
     -webkit-appearance: auto !important;
     appearance: auto !important;
   }
 
   .temp-overseas-sheet label.flex {
     align-items: flex-start !important;
-    gap: 4pt !important;
-  }
-
-  /* Flex wraps that look different on narrow phones */
-  .temp-overseas-sheet .flex-wrap {
-    flex-wrap: wrap !important;
+    gap: 3pt !important;
   }
 
   .temp-overseas-sheet .max-w-3xl {
     max-width: none !important;
+  }
+
+  .temp-overseas-sheet img,
+  .temp-overseas-sheet canvas,
+  .temp-overseas-sheet iframe {
+    max-width: 100% !important;
   }
 }
