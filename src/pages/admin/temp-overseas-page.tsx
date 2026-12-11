@@ -11,9 +11,28 @@ import {
 } from '@/features/temp-overseas/admin-api'
 import { cn } from '@/lib/utils'
 
+const DATETIME_COLUMNS = new Set(['submitted_at', 'updated_at', 'voided_at'])
+
+function formatAdminDateTime(value: string): string {
+  const ms = Date.parse(value)
+  if (!Number.isFinite(ms)) return value
+  return new Date(ms).toLocaleString('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+}
+
 function cellValue(item: TempOverseasListItem, code: string): string {
   const raw = item[code]
-  return raw == null || raw === '' ? '—' : raw
+  if (raw == null || raw === '') return '—'
+  if (DATETIME_COLUMNS.has(code)) return formatAdminDateTime(raw)
+  return raw
 }
 
 function stickyDataClass(code: string, kind: 'th' | 'td'): string | false {
