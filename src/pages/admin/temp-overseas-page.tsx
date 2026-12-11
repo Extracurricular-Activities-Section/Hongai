@@ -32,10 +32,14 @@ function stickyDataClass(code: string, kind: 'th' | 'td'): string | false {
   return false
 }
 
+const PAGE_SIZE = 50
+
 export function AdminTempOverseasPage() {
   const [columns, setColumns] = useState<TempOverseasListColumn[]>([])
   const [items, setItems] = useState<TempOverseasListItem[]>([])
   const [includeVoided, setIncludeVoided] = useState(false)
+  const [offset, setOffset] = useState(0)
+  const [total, setTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -45,14 +49,19 @@ export function AdminTempOverseasPage() {
     setLoading(true)
     setError(null)
     try {
-      const data = await listTempOverseas(includeVoided)
+      const data = await listTempOverseas(includeVoided, { limit: PAGE_SIZE, offset })
       setColumns(data.columns)
       setItems(data.items)
+      setTotal(data.page?.total ?? data.items.length)
     } catch (err) {
       setError(err instanceof Error ? err.message : '載入失敗')
     } finally {
       setLoading(false)
     }
+  }, [includeVoided, offset])
+
+  useEffect(() => {
+    setOffset(0)
   }, [includeVoided])
 
   useEffect(() => {
@@ -123,6 +132,32 @@ export function AdminTempOverseasPage() {
 
       {notice ? <InlineNotice tone="positive">{notice}</InlineNotice> : null}
       {error ? <ErrorState title="無法完成操作" message={error} /> : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-subtle">
+        <span>
+          共 {total} 筆｜本頁 {items.length} 筆
+        </span>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading || offset <= 0}
+            onClick={() => setOffset((value) => Math.max(0, value - PAGE_SIZE))}
+          >
+            上一頁
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading || offset + PAGE_SIZE >= total}
+            onClick={() => setOffset((value) => value + PAGE_SIZE)}
+          >
+            下一頁
+          </Button>
+        </div>
+      </div>
 
       <div className="max-h-[min(70vh,720px)] overflow-auto rounded-lg border border-border">
         <table className="min-w-max border-separate border-spacing-0 text-left text-sm">

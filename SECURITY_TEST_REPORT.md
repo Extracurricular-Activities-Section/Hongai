@@ -1,46 +1,40 @@
-# 臨時海外表單資安測試報告（SECURITY_TEST_REPORT）
+# 臨時海外表單資安測試報告（SECURITY_TEST_REPORT）V3.0
 
-分支：`security/temp-overseas-hardening`  
-執行日：2026-12-11  
-資料：僅合成／單元測試，**未**對正式站做破壞性測試
+- **分支**：`security/temp-overseas-final-v3`
+- **基準**：`ee84dde…`
+- **資料**：僅合成資料；未使用真實學生紀錄
+- **正式環境破壞性測試**：未執行
 
 ## 自動化結果
 
-| 測試 | 命令 | 結果 |
+| 套件 | 指令 | 結果 |
 |------|------|------|
-| TypeScript（前端） | `npm run typecheck` | PASS |
-| Production build | `npm run build` | PASS |
-| Worker typecheck | `cd workers/hk-api && npx tsc --noEmit` | PASS |
-| Security unit tests | `cd workers/hk-api && npm run test:security` | PASS（5/5） |
-| Secrets scan | `npm run security:secrets` | PASS（0 findings） |
-| Dependency audit | `npm audit --audit-level=high` | FAIL 記錄（10 vulns；見稽核 FIND-009） |
+| 單元／加密回歸 | `node --test workers/hk-api/scripts/temp-overseas-security.test.mjs` | **PASS** 10/10 |
+| 前端 typecheck | `npm run typecheck` | **PASS** |
+| Worker typecheck | `npm run worker:typecheck` | **PASS** |
+| 正式 build | `npm run build` | **PASS** |
+| Secrets | `npm run security:secrets` | **PASS** findings: [] |
+| npm audit high | `npm audit --audit-level=high` | **PASS** 0 |
 
-## 單元測試覆蓋對照
+## 測試對照（摘要）
 
-| 需求 | 測試案例 | 結果 |
-|------|----------|------|
-| Encryption round-trip | AES-GCM unique IV + decrypt | PASS |
-| Ciphertext tampering | 竄改 CT 後 decrypt 失敗 | PASS |
-| Transport key wrap | RSA-OAEP wrap AES key | PASS |
-| CSV formula injection | `= + @` 前綴 `'` | PASS |
-| Attachment magic bytes | PDF／JPEG 偵測 | PASS |
-| Unauthenticated admin | （既有行為）手動／先前實測 401 | 文件化 PASS* |
-| Missing Turnstile secret | 程式 fail-closed 路徑 | 靜態 PASS* |
-| Body size / 409 conflict | 建議 staging 手動 | NOT RUN（避免正式破壞） |
+| 類別 | 案例 | 狀態 |
+|------|------|------|
+| Cryptography | AES round-trip／unique IV／tamper／AAD 跨紀錄 | PASS |
+| Cryptography | RSA-OAEP AES wrap | PASS |
+| Privacy／CSV | 公式注入前綴（含 tab） | PASS |
+| Attachments | magic bytes／儲存估算 | PASS |
+| Rate-limit privacy | HMAC domain separation | PASS |
+| Turnstile | token 格式上下限概念驗證 | PASS |
+| Admin input | strict boolean | PASS |
+| Auth／IDOR／正式併發／ZAP | — | **NOT_RUN**（需 staging／授權） |
+| Historical migration 正式庫 | — | **BLOCKED**（需核准） |
 
-\*靜態／先前正式站探測；本分支部署前需於 staging 複測。
+## 功能回歸（靜態／建置層）
 
-## 建議 staging 手動清單（合成資料）
+- 表單／管理分頁／CSV／void API 契約已更新並通過 typecheck／build  
+- 同學號再送行為改為 409（與 V2 產品決策不同；本輪以 P0 資安為準）
 
-1. 未登入 `GET /api/hk/admin/temp/overseas` → 401  
-2. 明文 POST `/api/hk/temp/overseas` → 400「請使用加密通道送出」  
-3. 正常加密送出（含 Turnstile）→ 200；D1 `payload_json` 含 `"_enc":"d1"`  
-4. 同學號第二次送出 → 新件成功、舊有效件作廢  
-5. 職員列表可見完整欄位（含解密後資料）  
-6. 職員列表／CSV 可見完整欄位  
-7. 惡意附件（副檔名 png、內容 PDF）→ 400  
-8. 管理端還原時若已有其他有效件 → 409  
+## 未執行工具
 
-## 未執行工具（不得宣稱）
-
-Semgrep、CodeQL、Gitleaks、OSV-Scanner、OWASP ZAP — 本環境未執行。
+Semgrep、CodeQL、Gitleaks、OWASP ZAP、testssl.sh、k6、OSV-Scanner → **NOT_RUN**（本機環境未提供或套件不可用）。不得視為已通過。

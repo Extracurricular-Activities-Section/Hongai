@@ -14,7 +14,7 @@
     "HK_POCKETBASE_URL": "https://db.keson.pro",
     "HK_STUDENT_APP_URL": "https://hkhi.pages.dev",
     "HK_MANAGE_APP_URL": "https://hkhi.pages.dev",
-    "HK_EXTRA_ORIGINS": "http://localhost:5173,https://hong-ai-dream-frontend.pages.dev",
+    "HK_EXTRA_ORIGINS": "https://hong-ai-dream-frontend.pages.dev",
     "HK_TURNSTILE_SITE_KEY": "0x4AAAAAAGpgTaRIVXuuWSZr",
     "HK_MAIL_PROVIDER": "resend",
     "HK_MAIL_FROM_NAME": "弘愛築夢申請系統",
@@ -23,8 +23,11 @@
     // Secrets (not in vars): HK_PB_SERVICE_*, HK_SCHEDULER_SECRET,
     // HK_PDF_SERVICE_URL, HK_PDF_SERVICE_SECRET, HK_VERIFY_BASE_URL,
     // HK_TURNSTILE_SECRET_KEY, HK_IDENTITY_PEPPER, RESEND_API_KEY,
-    // HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK, HK_TEMP_OVERSEAS_DATA_KEY
+    // HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK, HK_TEMP_OVERSEAS_DATA_KEY,
+    // HK_TEMP_OVERSEAS_DATA_KEYRING (optional JSON kid→key),
+    // HK_TURNSTILE_EXPECTED_HOSTNAMES (optional comma hostnames)
     // Also set var/secret: HK_MAIL_FROM_EMAIL (verified Resend domain)
+    // Local CORS only: put http://localhost:5173 in .dev.vars HK_EXTRA_ORIGINS — not production vars.
   },
   "d1_databases": [
     {

@@ -385,9 +385,12 @@ export function TempOverseasPage() {
         monthly_plan: Object.fromEntries(
           MONTHS.map((m) => [m, values.monthly_plan[m]?.trim() || '無']),
         ) as TempOverseasInput['monthly_plan'],
-        turnstile_token: turnstileToken || undefined,
       }
-      const data = await submitTempOverseas(payload as TempOverseasInput, gate.crypto)
+      const data = await submitTempOverseas(
+        payload as TempOverseasInput,
+        gate.crypto,
+        turnstileToken,
+      )
       setResult({
         student_no: data.student_no,
         name: values.name.trim(),

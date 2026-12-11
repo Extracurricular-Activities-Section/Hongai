@@ -17,6 +17,7 @@ export type TempOverseasListItem = Record<string, string> & {
 export type TempOverseasListResponse = {
   columns: TempOverseasListColumn[]
   items: TempOverseasListItem[]
+  page?: { limit: number; offset: number; total: number }
 }
 
 function mapError(error: unknown, fallback: string): Error {
@@ -33,15 +34,21 @@ function mapError(error: unknown, fallback: string): Error {
 
 export async function listTempOverseas(
   includeVoided = false,
+  page?: { limit?: number; offset?: number },
 ): Promise<TempOverseasListResponse> {
   try {
     const data = await staffPb.send<TempOverseasListResponse>('/api/hk/admin/temp/overseas', {
       method: 'GET',
-      query: includeVoided ? { include_voided: '1' } : undefined,
+      query: {
+        ...(includeVoided ? { include_voided: '1' } : {}),
+        limit: String(page?.limit ?? 50),
+        offset: String(page?.offset ?? 0),
+      },
     })
     return {
       columns: data.columns || [],
       items: data.items || [],
+      page: data.page,
     }
   } catch (error) {
     throw mapError(error, '載入失敗')

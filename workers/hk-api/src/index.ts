@@ -37,7 +37,7 @@ import { handleTempOverseas } from './routes/temp-overseas'
 import { handleAdminTempOverseas } from './routes/admin-temp-overseas'
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     if (request.method === 'OPTIONS') {
       return withCors(env, request, new Response(null, { status: 204 }))
     }
@@ -80,7 +80,7 @@ export default {
       const identityReset = await handleIdentityReset(request, env, path)
       if (identityReset) return withCors(env, request, identityReset)
 
-      const tempOverseas = await handleTempOverseas(request, env, path)
+      const tempOverseas = await handleTempOverseas(request, env, path, ctx)
       if (tempOverseas) return withCors(env, request, tempOverseas)
 
       const adminTempOverseas = await handleAdminTempOverseas(request, env, path)

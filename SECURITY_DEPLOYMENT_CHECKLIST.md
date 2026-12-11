@@ -1,73 +1,41 @@
-# 臨時海外表單資安部署檢查清單（SECURITY_DEPLOYMENT_CHECKLIST）
+# 臨時海外表單部署檢查清單（SECURITY_DEPLOYMENT_CHECKLIST）V3.0
 
-> **本手冊禁止自動部署。** 需負責人明確下令後才可部署至正式環境。  
-> 分支：`security/temp-overseas-hardening`（勿直接 push 到 `master`／`main` 除非經 PR）
+> 本文件僅供人工核准後操作。代理**不會**自動部署或對正式 D1 執行 migration。
 
-## 0. 部署前 blockers
+## 部署前
 
-- [ ] 已審核 `SECURITY_AUDIT.md`／`SECURITY_HARDENING.md`  
-- [ ] 已準備 `HK_TEMP_OVERSEAS_DATA_KEY`（見下）  
-- [ ] 確認 `HK_TURNSTILE_SECRET_KEY`、`HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK`、`HK_IDENTITY_PEPPER` 仍存在於 Worker `hongai`  
-- [ ] PR 審查通過；CI（typecheck／lint／build／secrets scan）綠燈  
+- [ ] 合併／部署 commit 與審查分支一致
+- [ ] Secrets 已設定且格式正確（勿印出值）：
+  - [ ] `HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK`（RSA JWK，模數 ≥2048）
+  - [ ] `HK_TEMP_OVERSEAS_DATA_KEY`（base64 解碼＝32 bytes）
+  - [ ] `HK_TURNSTILE_SECRET_KEY`
+  - [ ] `HK_IDENTITY_PEPPER`（非 `temp-overseas-dev`）
+  - [ ] 可選 `HK_TEMP_OVERSEAS_DATA_KEYRING`、`HK_TURNSTILE_EXPECTED_HOSTNAMES`
+  - [ ] PocketBase service／Resend（若啟用郵件）
+- [ ] Turnstile Dashboard：hostname 含 `hkhi.pages.dev`；action 與 `temp-overseas-submit` 一致
+- [ ] `HK_EXTRA_ORIGINS` 正式環境**不含** localhost
+- [ ] `HK_TEMP_OVERSEAS_CLOSES_AT`／`OPENS_AT` 為合法 ISO（含時區）
 
-## 1. 產生庫存加密金鑰（本機一次性，勿提交 Git）
+## D1 migration（需明確核准）
 
-```bash
-# PowerShell 範例：32 bytes → base64
-[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
-```
+1. [ ] 備份 D1 `hongai-temp-overseas`
+2. [ ] 偵測重複有效列並作廢較舊者（見 encrypt-legacy 腳本 SQL 範本）
+3. [ ] 套用 `migrations/0004_temp_overseas_active_unique.sql`
+4. [ ] （可選）歷史明文重加密：`node scripts/temp-overseas-encrypt-legacy.mjs --dry-run` 後依核准執行 UPDATE
+5. [ ] 抽樣授權帳號解密驗證（勿記錄明文）
 
-或 Node：
+## 部署順序建議
 
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-```
+1. [ ] 部署 Worker `hongai`（含新 API 行為）
+2. [ ] 部署 Pages `hkhi`
+3. [ ] 確認 `/api/hk/temp/overseas/config` 回傳 `open`／`crypto`
+4. [ ] 合成資料送出一次成功
+5. [ ] 同合成學號再送 → **409**
+6. [ ] 職員作廢後再送成功
+7. [ ] 未登入管理 API → 401；無模組權限（若已設定 flags）→ 403
+8. [ ] CSV 匯出 `Cache-Control: no-store`
 
-寫入 Worker secret（**勿把值貼到聊天／commit**）：
+## 完成定義
 
-```bash
-cd workers/hk-api
-# 將金鑰透過 stdin 餵入，勿寫進 shell history 檔案
-npx wrangler secret put HK_TEMP_OVERSEAS_DATA_KEY --name hongai
-```
-
-## 2. 建議部署順序
-
-1. `wrangler d1 migrations apply hongai-temp-overseas --remote`（若尚有未套用 migration）  
-2. `cd workers/hk-api && npx wrangler deploy`（僅在明確授權後）  
-3. 前端：`npm run build` → `npx wrangler pages deploy dist --project-name=hkhi`（僅在明確授權後）  
-4. 煙測 staging／正式：config 有 `crypto`；明文 POST 400；管理端登入可看完整資料  
-
-## 3. Cloudflare Dashboard 手動項
-
-- [ ] Turnstile widget hostnames 含 `hkhi.pages.dev`（及預覽網域若需要）  
-- [ ] 確認 Free plan：未誤開付費 WAF／Rate Limit binding  
-- [ ] （建議）輪替曾在對話中出現過的 Turnstile Secret  
-
-## 4. 回滾（Rollback）
-
-| 層級 | 作法 |
-|------|------|
-| Worker | 於 Cloudflare Dashboard 回滾至上一 Version ID |
-| Pages | 部署前一成功 deployment |
-| 資料 | **不要**刪 D1；新密文列需對應 DATA_KEY；遺失 DATA_KEY 將無法解密新列 |
-| 再送作廢行為 | 目前維持「新送＋舊有效件作廢」；若要改嚴格 409 需另開變更 |
-
-## 5. 舊明文列
-
-- 讀取相容，無需遷移即可顯示  
-- 可選維護：職員匯出後、或撰寫一次性重加密腳本（**需另開變更單**，本清單不含自動改寫正式資料）
-
-## 6. 潛在費用
-
-- **$0 額外經常性費用**（維持 Cloudflare Free + 既有 Resend 用量）  
-- Resend／流量超量依既有帳務；本強化未新增付費 Cloudflare 產品  
-
-## 7. 部署後驗證（合成資料）
-
-- [ ] `GET /api/hk/temp/overseas/config` → `crypto` 存在、`open` 正確  
-- [ ] 明文 POST → 400  
-- [ ] 完整加密送出 → 成功；後台可見完整欄位  
-- [ ] 同學生號再送 → 新件成功、舊有效件作廢  
-- [ ] 未登入 admin API → 401  
-- [ ] CSV 下載 `Cache-Control: no-store`  
+- 全部核取後可標 **READY_FOR_DEPLOYMENT** 之後的「已部署驗證」  
+- 僅在正式驗證完成後，人工可標 **SECURITY_ACCEPTED**（本代理不會自行標示）

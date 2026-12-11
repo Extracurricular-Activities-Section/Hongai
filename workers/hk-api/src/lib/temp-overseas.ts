@@ -369,7 +369,7 @@ export function parseAndValidateTempOverseas(body: unknown): TempOverseasPayload
   }
 }
 
-export async function hashIp(ip: string, pepper: string): Promise<string> {
+async function hmacHex(pepper: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(pepper),
@@ -377,8 +377,23 @@ export async function hashIp(ip: string, pepper: string): Promise<string> {
     false,
     ['sign'],
   )
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(ip))
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message))
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Domain-separated HMAC for stored client_ip_hash (audit / forensics). */
+export async function hashIp(ip: string, pepper: string): Promise<string> {
+  return hmacHex(pepper, `temp-overseas:ip-hash:${ip}`)
+}
+
+/** Domain-separated HMAC bucket id for rate-limit rows (no plaintext IP / student_no). */
+export async function rateLimitBucketKey(
+  pepper: string,
+  kind: 'ingress-ip' | 'app-ip' | 'app-stu',
+  value: string,
+): Promise<string> {
+  const digest = await hmacHex(pepper, `temp-overseas:rl:${kind}:${value || 'unknown'}`)
+  return `${kind}:${digest.slice(0, 40)}`
 }
 
 export function serializeOtherItems(items: Array<{ item_name: string; amount: number }>): string {
@@ -655,34 +670,105 @@ async function touchRateLimit(
   }
 }
 
-/** IP-only throttle before decrypt / heavy work. */
-export async function assertTempOverseasIpRateLimit(db: D1Database, ip: string) {
-  await touchRateLimit(db, `ip:${ip || 'unknown'}`, 10, 60_000)
+/** Cheap ingress IP throttle (before body decrypt). Uses HMAC bucket keys. */
+export async function assertTempOverseasIpRateLimit(
+  db: D1Database,
+  pepper: string,
+  ip: string,
+) {
+  const key = await rateLimitBucketKey(pepper, 'ingress-ip', ip)
+  await touchRateLimit(db, key, 10, 60_000)
 }
 
-/** Durable rate limit (D1): IP ≤10/min, student_no ≤5/hour. */
-export async function assertTempOverseasRateLimit(
+/**
+ * Application-specific limits after ownership / payload validation.
+ * Does NOT re-count the ingress IP bucket (FINAL-009).
+ */
+export async function assertTempOverseasAppRateLimit(
   db: D1Database,
+  pepper: string,
   ip: string,
   studentNo: string,
 ) {
-  await assertTempOverseasIpRateLimit(db, ip)
-  await touchRateLimit(db, `stu:${studentNo}`, 5, 3_600_000)
+  const ipKey = await rateLimitBucketKey(pepper, 'app-ip', ip)
+  const stuKey = await rateLimitBucketKey(pepper, 'app-stu', studentNo)
+  await touchRateLimit(db, ipKey, 20, 60_000)
+  await touchRateLimit(db, stuKey, 5, 3_600_000)
+}
+
+/** @deprecated use assertTempOverseasAppRateLimit */
+export async function assertTempOverseasRateLimit(
+  db: D1Database,
+  pepper: string,
+  ip: string,
+  studentNo: string,
+) {
+  await assertTempOverseasAppRateLimit(db, pepper, ip, studentNo)
 }
 
 /** Max encrypted POST body (~3MB) — attachments are already capped near 1.5MB binary. */
 export const TEMP_OVERSEAS_MAX_BODY_BYTES = 3_000_000
 
+/**
+ * Stream-read request body with hard byte cap (do not trust Content-Length alone).
+ */
 export async function readTempOverseasBodyLimited(request: Request): Promise<string> {
+  const contentType = (request.headers.get('content-type') || '').toLowerCase()
+  if (!contentType.includes('application/json')) {
+    throw new TempOverseasHttpError(415, 'Content-Type 須為 application/json')
+  }
   const declared = Number(request.headers.get('content-length') || '0')
   if (Number.isFinite(declared) && declared > TEMP_OVERSEAS_MAX_BODY_BYTES) {
     throw new TempOverseasHttpError(413, '請求內容過大')
   }
-  const buf = await request.arrayBuffer()
-  if (buf.byteLength > TEMP_OVERSEAS_MAX_BODY_BYTES) {
-    throw new TempOverseasHttpError(413, '請求內容過大')
+  if (!request.body) {
+    throw new TempOverseasHttpError(400, '請求格式錯誤')
   }
-  return new TextDecoder().decode(buf)
+
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value) continue
+      total += value.byteLength
+      if (total > TEMP_OVERSEAS_MAX_BODY_BYTES) {
+        await reader.cancel()
+        throw new TempOverseasHttpError(413, '請求內容過大')
+      }
+      chunks.push(value)
+    }
+  } catch (error) {
+    if (error instanceof TempOverseasHttpError) throw error
+    throw new TempOverseasHttpError(400, '請求格式錯誤')
+  }
+
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(merged)
+}
+
+/** Delete expired rate-limit rows (bounded). Safe for cron / submit path waitUntil. */
+export async function cleanupExpiredRateLimits(db: D1Database, limit = 200): Promise<number> {
+  const now = Date.now()
+  const result = await db
+    .prepare(
+      `DELETE FROM temp_overseas_rate_limits
+       WHERE bucket_key IN (
+         SELECT bucket_key FROM temp_overseas_rate_limits
+         WHERE reset_at <= ?1
+         LIMIT ?2
+       )`,
+    )
+    .bind(now, limit)
+    .run()
+  return result.meta?.changes ?? 0
 }
 
 const PROOF_MIME_ALLOW = new Set([
@@ -808,9 +894,18 @@ export function getTempOverseasPublicConfig(
   },
   publicJwk: JsonWebKey | null,
 ): TempOverseasPublicConfig {
+  const opensRaw = env.HK_TEMP_OVERSEAS_OPENS_AT?.trim()
+  const closesAtRaw = env.HK_TEMP_OVERSEAS_CLOSES_AT?.trim() || null
+  if ((opensRaw && parseGateTime(opensRaw) == null) || (closesAtRaw && parseGateTime(closesAtRaw) == null)) {
+    return {
+      open: false,
+      message: '表單時程設定異常，暫不開放收件。',
+      closes_at: closesAtRaw,
+      crypto: null,
+    }
+  }
   const now = Date.now()
   const opensAt = parseGateTime(env.HK_TEMP_OVERSEAS_OPENS_AT)
-  const closesAtRaw = env.HK_TEMP_OVERSEAS_CLOSES_AT?.trim() || null
   const closesAt = parseGateTime(env.HK_TEMP_OVERSEAS_CLOSES_AT)
   const cryptoCfg = publicJwk
     ? {
@@ -850,6 +945,23 @@ function parseGateTime(raw: string | undefined): number | null {
   return Number.isFinite(ms) ? ms : null
 }
 
+/** Fail closed when a configured gate timestamp is present but unparseable. */
+export function assertTempOverseasGateConfig(env: {
+  HK_TEMP_OVERSEAS_OPENS_AT?: string
+  HK_TEMP_OVERSEAS_CLOSES_AT?: string
+}): void {
+  for (const [label, raw] of [
+    ['HK_TEMP_OVERSEAS_OPENS_AT', env.HK_TEMP_OVERSEAS_OPENS_AT],
+    ['HK_TEMP_OVERSEAS_CLOSES_AT', env.HK_TEMP_OVERSEAS_CLOSES_AT],
+  ] as const) {
+    const text = raw?.trim()
+    if (!text) continue
+    if (parseGateTime(text) == null) {
+      throw new TempOverseasHttpError(500, `臨時表單時程設定無效（${label}）`)
+    }
+  }
+}
+
 export function requireTempOverseasPepper(pepper: string | undefined): string {
   const value = pepper?.trim() || ''
   if (!value || value === 'temp-overseas-dev') {
@@ -866,15 +978,105 @@ export function clientMeta(request: Request) {
   }
 }
 
-export async function verifyTurnstile(token: string, secret: string, ip: string): Promise<boolean> {
+export const TEMP_OVERSEAS_TURNSTILE_ACTION = 'temp-overseas-submit'
+const TURNSTILE_TOKEN_MIN = 20
+const TURNSTILE_TOKEN_MAX = 2048
+const TURNSTILE_VERIFY_TIMEOUT_MS = 8_000
+
+export type TurnstileVerifyOptions = {
+  expectedHostnames?: string[]
+  expectedAction?: string
+}
+
+export async function verifyTurnstile(
+  token: string,
+  secret: string,
+  ip: string,
+  options: TurnstileVerifyOptions = {},
+): Promise<boolean> {
+  const trimmed = token.trim()
+  if (
+    trimmed.length < TURNSTILE_TOKEN_MIN ||
+    trimmed.length > TURNSTILE_TOKEN_MAX ||
+    !/^[A-Za-z0-9._~-]+$/.test(trimmed)
+  ) {
+    return false
+  }
+
   const body = new URLSearchParams()
   body.set('secret', secret)
-  body.set('response', token)
+  body.set('response', trimmed)
   if (ip) body.set('remoteip', ip)
-  const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    body,
-  })
-  const data = (await res.json().catch(() => null)) as { success?: boolean } | null
-  return Boolean(data?.success)
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TURNSTILE_VERIFY_TIMEOUT_MS)
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body,
+      signal: controller.signal,
+    })
+    const data = (await res.json().catch(() => null)) as {
+      success?: boolean
+      hostname?: string
+      action?: string
+      'error-codes'?: string[]
+    } | null
+    if (!data?.success) return false
+
+    const expectedAction = options.expectedAction || TEMP_OVERSEAS_TURNSTILE_ACTION
+    if (data.action && data.action !== expectedAction) return false
+
+    const hosts = (options.expectedHostnames || []).map((h) => h.toLowerCase()).filter(Boolean)
+    if (hosts.length > 0) {
+      const hostname = (data.hostname || '').toLowerCase()
+      if (!hostname || !hosts.includes(hostname)) return false
+    }
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export function turnstileExpectedHostnames(env: {
+  HK_STUDENT_APP_URL?: string
+  HK_MANAGE_APP_URL?: string
+  HK_TURNSTILE_EXPECTED_HOSTNAMES?: string
+}): string[] {
+  const fromEnv = (env.HK_TURNSTILE_EXPECTED_HOSTNAMES || '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean)
+  if (fromEnv.length > 0) return fromEnv
+
+  const hosts: string[] = []
+  for (const raw of [env.HK_STUDENT_APP_URL, env.HK_MANAGE_APP_URL]) {
+    if (!raw?.trim()) continue
+    try {
+      hosts.push(new URL(raw).hostname.toLowerCase())
+    } catch {
+      // ignore
+    }
+  }
+  return [...new Set(hosts)]
+}
+
+/** Strict boolean for admin APIs — rejects string/number coercion. */
+export function requireStrictBoolean(value: unknown, label: string): boolean {
+  if (typeof value === 'boolean') return value
+  throw new TempOverseasHttpError(400, `${label}格式錯誤`)
+}
+
+/**
+ * Worst-case encoded attachment storage estimate (binary → Base64 → JSON → AES-GCM).
+ * D1 TEXT field practical limit is treated as ~1 MiB per docs caution; we keep payload under body cap.
+ */
+export function estimateEncryptedAttachmentStorageBytes(binaryBytes: number): number {
+  const base64 = Math.ceil(binaryBytes / 3) * 4
+  const jsonOverhead = 256
+  const gcmTag = 16
+  const envelopeOverhead = 128
+  return base64 + jsonOverhead + gcmTag + envelopeOverhead
 }
