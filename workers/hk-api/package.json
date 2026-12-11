@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
+    "test:security": "node --test scripts/temp-overseas-security.test.mjs",
     "deploy": "echo 'Production deploy forbidden without explicit user order' && exit 1"
   },
   "dependencies": {

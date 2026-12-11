@@ -6,7 +6,11 @@ import { Field } from '@/components/common/field'
 import { ErrorState, InlineNotice } from '@/components/common/states'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
-import { submitTempOverseas } from '@/features/temp-overseas/api'
+import {
+  fetchTempOverseasConfig,
+  submitTempOverseas,
+  type TempOverseasPublicConfig,
+} from '@/features/temp-overseas/api'
 import { TurnstileWidget } from '@/features/temp-overseas/turnstile-widget'
 import {
   CATEGORY_OPTIONS,
@@ -34,7 +38,7 @@ const selectClassName =
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || ''
 /** 列印／另存為 PDF 時 document.title 作為預設檔名 */
-const PRINT_PDF_FILENAME = '115學年度第一學期弘愛築夢-寒假期間(海外研修)'
+const PRINT_PDF_FILENAME = '115學年度第二學期弘愛築夢-寒假期間(海外研修)'
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'] as const
 
@@ -146,10 +150,35 @@ function DateYmdField({
 
 export function TempOverseasPage() {
   const [error, setError] = useState<string | null>(null)
+  const [gate, setGate] = useState<TempOverseasPublicConfig>({
+    open: true,
+    message: '',
+    closes_at: null,
+    crypto: null,
+  })
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const [turnstileNonce, setTurnstileNonce] = useState(0)
+  const [turnstileStatus, setTurnstileStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const onTurnstileToken = useCallback((token: string | null) => {
     setTurnstileToken(token)
+  }, [])
+  const onTurnstileStatus = useCallback((status: 'loading' | 'ready' | 'error') => {
+    setTurnstileStatus(status)
+  }, [])
+  const retryTurnstile = useCallback(() => {
+    setTurnstileToken(null)
+    setTurnstileStatus('loading')
+    setTurnstileNonce((n) => n + 1)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchTempOverseasConfig().then((config) => {
+      if (!cancelled) setGate(config)
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -302,6 +331,14 @@ export function TempOverseasPage() {
 
   async function onSubmit(values: TempOverseasInput) {
     setError(null)
+    if (!gate.open) {
+      setError(gate.message || '表單目前未開放')
+      return
+    }
+    if (!gate.crypto) {
+      setError('加密通道未就緒，請重新整理後再試')
+      return
+    }
     if (TURNSTILE_SITE_KEY && !turnstileToken) {
       setError('請先完成人機驗證')
       return
@@ -350,7 +387,7 @@ export function TempOverseasPage() {
         ) as TempOverseasInput['monthly_plan'],
         turnstile_token: turnstileToken || undefined,
       }
-      const data = await submitTempOverseas(payload as TempOverseasInput)
+      const data = await submitTempOverseas(payload as TempOverseasInput, gate.crypto)
       setResult({
         student_no: data.student_no,
         name: values.name.trim(),
@@ -1154,7 +1191,7 @@ export function TempOverseasPage() {
                 學生自主學習計畫經弘愛築夢助學金審查小組會議審查通過後，始得先核發1/3助學金。爾後，學生依計畫執行，其執行報告審核通過後，再分次各核發2/3助學金。學生若因練習材料費、購買書籍或其他因素須於第一、二次核發較高比例助學金額，得於自主學習計畫書敘明需求，經系輔導教師及審查小組會議審核通過後實支。
               </p>
               <p className="mt-2 break-words font-medium text-foreground">
-                ★若有任何疑問，請洽承辦單位：課指組學姊，分機1502或直接親洽辦公室毓麟館H101，請務必加入本項目
+                ★若有任何疑問，請洽承辦單位：課指組學姊，分機1506或直接親洽辦公室毓麟館H101，請務必加入本項目
                 <a
                   href="https://line.me/ti/g2/DnH9C44NhABUukgBkV_i3egeuhHh2D5J1YARAQ?utm_source=invitation&utm_medium=QR_code&utm_campaign=default"
                   target="_blank"
@@ -1258,6 +1295,9 @@ export function TempOverseasPage() {
             {form.formState.errors.joined_overseas_line ? (
               <p className="text-sm text-destructive">{form.formState.errors.joined_overseas_line.message}</p>
             ) : null}
+            {!gate.open ? (
+              <InlineNotice tone="attention">{gate.message || '表單目前未開放填寫。'}</InlineNotice>
+            ) : null}
             {TURNSTILE_SITE_KEY ? (
               <div className="space-y-2">
                 <p className="text-sm font-medium text-foreground">人機驗證</p>
@@ -1265,11 +1305,31 @@ export function TempOverseasPage() {
                   key={turnstileNonce}
                   siteKey={TURNSTILE_SITE_KEY}
                   onToken={onTurnstileToken}
+                  onStatus={onTurnstileStatus}
                 />
+                {turnstileStatus === 'error' ? (
+                  <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                    <p>
+                      人機驗證無法載入。請確認網路可連線 Cloudflare，或改用手機熱點後再試。若仍失敗，請聯絡資訊室（分機
+                      1506）。
+                    </p>
+                    <Button type="button" variant="outline" size="sm" onClick={retryTurnstile}>
+                      重新驗證
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
             <div className="flex flex-wrap gap-3">
-              <Button type="submit" disabled={submitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}>
+              <Button
+                type="submit"
+                disabled={
+                  submitting ||
+                  !gate.open ||
+                  !gate.crypto ||
+                  (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)
+                }
+              >
                 {submitting ? '送出中…' : '送出申請'}
               </Button>
             </div>

@@ -36,6 +36,14 @@ export type WorkerEnv = {
   HK_TURNSTILE_SITE_KEY?: string
   /** Cloudflare Turnstile secret (wrangler secret / .dev.vars). */
   HK_TURNSTILE_SECRET_KEY?: string
+  /** Optional ISO datetime — reject submits before this instant. */
+  HK_TEMP_OVERSEAS_OPENS_AT?: string
+  /** Optional ISO datetime — reject submits after this instant. */
+  HK_TEMP_OVERSEAS_CLOSES_AT?: string
+  /** RSA-OAEP private JWK JSON (wrangler secret) for encrypted public submits. */
+  HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK?: string
+  /** AES-256-GCM key (base64 32 bytes) for D1 payload_json at rest. */
+  HK_TEMP_OVERSEAS_DATA_KEY?: string
   /** Mail provider: `resend` | `disabled` | `development` | … */
   HK_MAIL_PROVIDER?: string
   /** Verified From address for Resend (e.g. noreply@your-domain). */
@@ -67,6 +75,15 @@ export function assertHkCollection(name: string): string {
 export function json(data: unknown, init: ResponseInit = {}): Response {
   const headers = new Headers(init.headers)
   headers.set('content-type', 'application/json; charset=utf-8')
+  return new Response(JSON.stringify(data), { ...init, headers })
+}
+
+/** JSON responses that must not be cached (PII / admin / submit results). */
+export function jsonNoStore(data: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers)
+  headers.set('content-type', 'application/json; charset=utf-8')
+  headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  headers.set('Pragma', 'no-cache')
   return new Response(JSON.stringify(data), { ...init, headers })
 }
 

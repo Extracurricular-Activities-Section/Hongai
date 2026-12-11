@@ -1,8 +1,9 @@
-import { ClientResponseError } from 'pocketbase'
-
-import { staffPb, studentPb } from '@/lib/pocketbase'
-import { sanitizeApiError } from '@/lib/utils'
 import type { TempOverseasInput } from '@/lib/validation/temp-overseas'
+
+import {
+  encryptTempOverseasPayload,
+  type TempOverseasCryptoConfig,
+} from './crypto'
 
 export type TempOverseasSubmitResult = {
   ok: boolean
@@ -11,100 +12,78 @@ export type TempOverseasSubmitResult = {
   updated_at: string
 }
 
-export type TempOverseasListColumn = {
-  code: string
-  label: string
+export type TempOverseasPublicConfig = {
+  open: boolean
+  message: string
+  closes_at: string | null
+  crypto: TempOverseasCryptoConfig | null
 }
 
-/** Flat SurveyCake-style row: column codes → display strings + voided_at. */
-export type TempOverseasListItem = Record<string, string> & {
-  id: string
-  voided_at: string | null
-}
-
-export type TempOverseasListResponse = {
-  columns: TempOverseasListColumn[]
-  items: TempOverseasListItem[]
-}
-
-function mapError(error: unknown, fallback: string): Error {
-  if (error instanceof ClientResponseError) {
-    const message = error.response?.message
-    if (typeof message === 'string' && message.trim()) return new Error(message)
-    if (error.status === 429) return new Error('送出過於頻繁，請稍後再試')
-    if (error.status === 403) return new Error('無權限')
-    if (error.status === 401) return new Error('請先登入')
+function apiBase(): string {
+  const base = import.meta.env.VITE_HK_API_BASE_URL?.trim()
+  if (!base) {
+    throw new Error('送出服務未設定，請稍後再試')
   }
-  sanitizeApiError(error)
-  return new Error(fallback)
+  return base.replace(/\/+$/, '')
 }
 
+export async function fetchTempOverseasConfig(): Promise<TempOverseasPublicConfig> {
+  try {
+    const response = await fetch(`${apiBase()}/api/hk/temp/overseas/config`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+    const body = (await response.json().catch(() => null)) as TempOverseasPublicConfig | null
+    if (!response.ok || !body) {
+      return { open: true, message: '', closes_at: null, crypto: null }
+    }
+    return {
+      open: body.open !== false,
+      message: typeof body.message === 'string' ? body.message : '',
+      closes_at: typeof body.closes_at === 'string' ? body.closes_at : null,
+      crypto:
+        body.crypto &&
+        body.crypto.enc === 'v1' &&
+        body.crypto.alg === 'RSA-OAEP-256+A256GCM' &&
+        body.crypto.public_jwk
+          ? body.crypto
+          : null,
+    }
+  } catch {
+    return { open: true, message: '', closes_at: null, crypto: null }
+  }
+}
+
+function messageFromBody(body: unknown, fallback: string): string {
+  if (body && typeof body === 'object' && 'message' in body) {
+    const message = (body as { message?: unknown }).message
+    if (typeof message === 'string' && message.trim()) return message
+  }
+  return fallback
+}
+
+/** Public submit via Worker only — payload is hybrid-encrypted before leave the browser. */
 export async function submitTempOverseas(
   input: TempOverseasInput,
+  cryptoCfg: TempOverseasCryptoConfig,
 ): Promise<TempOverseasSubmitResult> {
+  const envelope = await encryptTempOverseasPayload(cryptoCfg, input)
+
+  let response: Response
   try {
-    return await studentPb.send<TempOverseasSubmitResult>('/api/hk/temp/overseas', {
+    response = await fetch(`${apiBase()}/api/hk/temp/overseas`, {
       method: 'POST',
-      body: input,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(envelope),
     })
-  } catch (error) {
-    throw mapError(error, '送出失敗，請稍後再試')
+  } catch {
+    throw new Error('網路連線失敗，請稍後再試')
   }
-}
 
-export async function listTempOverseas(
-  includeVoided = false,
-): Promise<TempOverseasListResponse> {
-  try {
-    const data = await staffPb.send<TempOverseasListResponse>('/api/hk/admin/temp/overseas', {
-      method: 'GET',
-      query: includeVoided ? { include_voided: '1' } : undefined,
-    })
-    return {
-      columns: data.columns || [],
-      items: data.items || [],
-    }
-  } catch (error) {
-    throw mapError(error, '載入失敗')
+  const body = (await response.json().catch(() => null)) as unknown
+  if (!response.ok) {
+    if (response.status === 429) throw new Error('送出過於頻繁，請稍後再試')
+    throw new Error(messageFromBody(body, '送出失敗，請稍後再試'))
   }
-}
-
-export async function voidTempOverseas(id: string, voided: boolean): Promise<void> {
-  try {
-    await staffPb.send(`/api/hk/admin/temp/overseas/${encodeURIComponent(id)}/void`, {
-      method: 'POST',
-      body: { voided },
-    })
-  } catch (error) {
-    throw mapError(error, '更新失敗')
-  }
-}
-
-function filenameFrom(response: Response, fallback: string): string {
-  const header = response.headers.get('Content-Disposition') || ''
-  return /filename="([^"]+)"/i.exec(header)?.[1] || fallback
-}
-
-export async function downloadTempOverseasCsv(): Promise<void> {
-  try {
-    const url = `${staffPb.baseURL.replace(/\/+$/, '')}/api/hk/admin/temp/overseas/export.csv`
-    const token = staffPb.authStore.token
-    const response = await fetch(url, {
-      headers: token ? { Authorization: token } : {},
-    })
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { message?: string } | null
-      throw new Error(body?.message || `匯出失敗（${response.status}）`)
-    }
-    const blob = await response.blob()
-    const objectUrl = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = objectUrl
-    link.download = filenameFrom(response, 'temp-overseas.csv')
-    link.click()
-    URL.revokeObjectURL(objectUrl)
-  } catch (error) {
-    if (error instanceof Error && !(error instanceof ClientResponseError)) throw error
-    throw mapError(error, '匯出失敗')
-  }
+  return body as TempOverseasSubmitResult
 }

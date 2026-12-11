@@ -16,9 +16,10 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        main: path.resolve(rootDir, 'index.html'),
+        index: path.resolve(rootDir, 'index.html'),
         apply: path.resolve(rootDir, 'apply.html'),
         manage: path.resolve(rootDir, 'manage.html'),
+        // index.html → main-outreach (temp form only); apply/manage keep full apps
       },
     },
   },

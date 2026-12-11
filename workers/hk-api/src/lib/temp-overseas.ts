@@ -159,11 +159,7 @@ export function parseAndValidateTempOverseas(body: unknown): TempOverseasPayload
     const name = requireString(proofRaw.name, '證明檔名', 200)
     const mime = requireString(proofRaw.mime, '證明檔案類型', 120)
     const data = requireString(proofRaw.data, '證明檔案內容', 2_500_000)
-    // Rough base64 size guard (~1.5MB binary ≈ 2M chars)
-    if (data.length > 2_200_000) {
-      throw new TempOverseasHttpError(400, '證明檔案請小於 1.5MB')
-    }
-    special_proof = { name, mime, data }
+    special_proof = validateSpecialProof({ name, mime, data })
   }
 
   const has_applied_before = bool(raw.has_applied_before)
@@ -374,9 +370,15 @@ export function parseAndValidateTempOverseas(body: unknown): TempOverseasPayload
 }
 
 export async function hashIp(ip: string, pepper: string): Promise<string> {
-  const data = new TextEncoder().encode(`${pepper}|${ip}`)
-  const digest = await crypto.subtle.digest('SHA-256', data)
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(pepper),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(ip))
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 export function serializeOtherItems(items: Array<{ item_name: string; amount: number }>): string {
@@ -622,35 +624,244 @@ export function toExportRow(input: {
   ]
 }
 
-type RateBucket = { count: number; resetAt: number }
-const ipBuckets = new Map<string, RateBucket>()
-const studentBuckets = new Map<string, RateBucket>()
-
-function touch(map: Map<string, RateBucket>, key: string, limit: number, windowMs: number) {
+async function touchRateLimit(
+  db: D1Database,
+  bucketKey: string,
+  limit: number,
+  windowMs: number,
+) {
   const now = Date.now()
-  const current = map.get(key)
-  if (!current || current.resetAt <= now) {
-    map.set(key, { count: 1, resetAt: now + windowMs })
-    return
-  }
-  current.count += 1
-  if (current.count > limit) {
+  const resetAt = now + windowMs
+  const row = await db
+    .prepare(
+      `INSERT INTO temp_overseas_rate_limits (bucket_key, count, reset_at)
+       VALUES (?1, 1, ?2)
+       ON CONFLICT(bucket_key) DO UPDATE SET
+         count = CASE
+           WHEN temp_overseas_rate_limits.reset_at <= ?3 THEN 1
+           ELSE temp_overseas_rate_limits.count + 1
+         END,
+         reset_at = CASE
+           WHEN temp_overseas_rate_limits.reset_at <= ?3 THEN ?2
+           ELSE temp_overseas_rate_limits.reset_at
+         END
+       RETURNING count`,
+    )
+    .bind(bucketKey, resetAt, now)
+    .first<{ count: number }>()
+
+  if (!row || row.count > limit) {
     throw new TempOverseasHttpError(429, '送出過於頻繁，請稍後再試')
   }
 }
 
-/** In-isolate rate limit: IP ≤10/min, student_no ≤5/hour. */
-export function assertTempOverseasRateLimit(ip: string, studentNo: string) {
-  touch(ipBuckets, ip || 'unknown', 10, 60_000)
-  touch(studentBuckets, studentNo, 5, 3_600_000)
+/** IP-only throttle before decrypt / heavy work. */
+export async function assertTempOverseasIpRateLimit(db: D1Database, ip: string) {
+  await touchRateLimit(db, `ip:${ip || 'unknown'}`, 10, 60_000)
+}
+
+/** Durable rate limit (D1): IP ≤10/min, student_no ≤5/hour. */
+export async function assertTempOverseasRateLimit(
+  db: D1Database,
+  ip: string,
+  studentNo: string,
+) {
+  await assertTempOverseasIpRateLimit(db, ip)
+  await touchRateLimit(db, `stu:${studentNo}`, 5, 3_600_000)
+}
+
+/** Max encrypted POST body (~3MB) — attachments are already capped near 1.5MB binary. */
+export const TEMP_OVERSEAS_MAX_BODY_BYTES = 3_000_000
+
+export async function readTempOverseasBodyLimited(request: Request): Promise<string> {
+  const declared = Number(request.headers.get('content-length') || '0')
+  if (Number.isFinite(declared) && declared > TEMP_OVERSEAS_MAX_BODY_BYTES) {
+    throw new TempOverseasHttpError(413, '請求內容過大')
+  }
+  const buf = await request.arrayBuffer()
+  if (buf.byteLength > TEMP_OVERSEAS_MAX_BODY_BYTES) {
+    throw new TempOverseasHttpError(413, '請求內容過大')
+  }
+  return new TextDecoder().decode(buf)
+}
+
+const PROOF_MIME_ALLOW = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+])
+
+function sanitizeProofFileName(name: string): string {
+  const base = name.replace(/[/\\]/g, '_').replace(/[^\w.\u4e00-\u9fff()-]+/g, '_').trim()
+  const clipped = base.slice(0, 120) || 'proof.bin'
+  return clipped.replace(/^\.+/, 'proof')
+}
+
+function decodeBase64Strict(data: string): Uint8Array {
+  if (!/^[A-Za-z0-9+/=\r\n]+$/.test(data) || data.length % 4 !== 0) {
+    throw new TempOverseasHttpError(400, '證明檔案格式無效')
+  }
+  try {
+    return Uint8Array.from(atob(data.replace(/\s+/g, '')), (c) => c.charCodeAt(0))
+  } catch {
+    throw new TempOverseasHttpError(400, '證明檔案格式無效')
+  }
+}
+
+function detectProofKind(bytes: Uint8Array): 'pdf' | 'jpeg' | 'png' | 'gif' | 'webp' | null {
+  if (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+    return 'pdf'
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpeg'
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return 'png'
+  }
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38
+  ) {
+    return 'gif'
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'webp'
+  }
+  return null
+}
+
+export function validateSpecialProof(input: {
+  name: string
+  mime: string
+  data: string
+}): TempOverseasSpecialProof {
+  const mime = input.mime.trim().toLowerCase()
+  if (!PROOF_MIME_ALLOW.has(mime)) {
+    throw new TempOverseasHttpError(400, '證明檔僅接受 PDF／JPG／PNG／WEBP／GIF')
+  }
+  if (input.data.length > 2_200_000) {
+    throw new TempOverseasHttpError(400, '證明檔案請小於 1.5MB')
+  }
+  const bytes = decodeBase64Strict(input.data)
+  if (bytes.byteLength > 1_575_000) {
+    throw new TempOverseasHttpError(400, '證明檔案請小於 1.5MB')
+  }
+  const kind = detectProofKind(bytes)
+  if (!kind) throw new TempOverseasHttpError(400, '證明檔案內容與類型不符')
+  if (kind === 'pdf' && mime !== 'application/pdf') {
+    throw new TempOverseasHttpError(400, '證明檔案內容與類型不符')
+  }
+  if (kind === 'jpeg' && mime !== 'image/jpeg') {
+    throw new TempOverseasHttpError(400, '證明檔案內容與類型不符')
+  }
+  if (kind === 'png' && mime !== 'image/png') {
+    throw new TempOverseasHttpError(400, '證明檔案內容與類型不符')
+  }
+  if (kind === 'gif' && mime !== 'image/gif') {
+    throw new TempOverseasHttpError(400, '證明檔案內容與類型不符')
+  }
+  if (kind === 'webp' && mime !== 'image/webp') {
+    throw new TempOverseasHttpError(400, '證明檔案內容與類型不符')
+  }
+  return {
+    name: sanitizeProofFileName(input.name),
+    mime,
+    data: input.data.replace(/\s+/g, ''),
+  }
+}
+
+export type TempOverseasPublicConfig = {
+  open: boolean
+  message: string
+  closes_at: string | null
+  crypto: null | {
+    enc: 'v1'
+    alg: 'RSA-OAEP-256+A256GCM'
+    public_jwk: JsonWebKey
+  }
+}
+
+export function getTempOverseasPublicConfig(
+  env: {
+    HK_TEMP_OVERSEAS_OPENS_AT?: string
+    HK_TEMP_OVERSEAS_CLOSES_AT?: string
+    HK_TEMP_OVERSEAS_CRYPTO_PRIVATE_JWK?: string
+  },
+  publicJwk: JsonWebKey | null,
+): TempOverseasPublicConfig {
+  const now = Date.now()
+  const opensAt = parseGateTime(env.HK_TEMP_OVERSEAS_OPENS_AT)
+  const closesAtRaw = env.HK_TEMP_OVERSEAS_CLOSES_AT?.trim() || null
+  const closesAt = parseGateTime(env.HK_TEMP_OVERSEAS_CLOSES_AT)
+  const cryptoCfg = publicJwk
+    ? {
+        enc: 'v1' as const,
+        alg: 'RSA-OAEP-256+A256GCM' as const,
+        public_jwk: publicJwk,
+      }
+    : null
+  if (opensAt != null && now < opensAt) {
+    return {
+      open: false,
+      message: '表單尚未開放填寫，請於公告時間再試。',
+      closes_at: closesAtRaw,
+      crypto: cryptoCfg,
+    }
+  }
+  if (closesAt != null && now > closesAt) {
+    return {
+      open: false,
+      message: '表單已截止收件，如有疑問請洽課指組分機 1506。',
+      closes_at: closesAtRaw,
+      crypto: cryptoCfg,
+    }
+  }
+  return {
+    open: true,
+    message: '',
+    closes_at: closesAtRaw,
+    crypto: cryptoCfg,
+  }
+}
+
+function parseGateTime(raw: string | undefined): number | null {
+  const text = raw?.trim()
+  if (!text) return null
+  const ms = Date.parse(text)
+  return Number.isFinite(ms) ? ms : null
+}
+
+export function requireTempOverseasPepper(pepper: string | undefined): string {
+  const value = pepper?.trim() || ''
+  if (!value || value === 'temp-overseas-dev') {
+    throw new TempOverseasHttpError(500, '臨時表單服務未設定')
+  }
+  return value
 }
 
 export function clientMeta(request: Request) {
+  // Prefer Cloudflare edge IP only — do not trust client-controlled forwarding headers.
   return {
-    ip:
-      request.headers.get('CF-Connecting-IP') ||
-      request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
-      '',
+    ip: (request.headers.get('CF-Connecting-IP') || '').trim(),
     user_agent: (request.headers.get('User-Agent') || '').slice(0, 300),
   }
 }
