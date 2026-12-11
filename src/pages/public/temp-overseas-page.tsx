@@ -220,18 +220,26 @@ export function TempOverseasPage() {
   useEffect(() => {
     const previous = document.title
     document.title = PRINT_PDF_FILENAME
-    const lockTitle = () => {
-      if (document.title !== PRINT_PDF_FILENAME) document.title = PRINT_PDF_FILENAME
+    const onBeforePrint = () => {
+      document.title = PRINT_PDF_FILENAME
+      document.documentElement.classList.add('temp-overseas-printing')
     }
-    window.addEventListener('beforeprint', lockTitle)
+    const onAfterPrint = () => {
+      document.documentElement.classList.remove('temp-overseas-printing')
+    }
+    window.addEventListener('beforeprint', onBeforePrint)
+    window.addEventListener('afterprint', onAfterPrint)
     return () => {
-      window.removeEventListener('beforeprint', lockTitle)
+      window.removeEventListener('beforeprint', onBeforePrint)
+      window.removeEventListener('afterprint', onAfterPrint)
+      document.documentElement.classList.remove('temp-overseas-printing')
       document.title = previous
     }
   }, [])
 
   const printApplication = useCallback(() => {
     document.title = PRINT_PDF_FILENAME
+    document.documentElement.classList.add('temp-overseas-printing')
     window.print()
   }, [])
   const [result, setResult] = useState<{
@@ -472,7 +480,7 @@ export function TempOverseasPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-10 pb-16 print:space-y-6 print:pb-0">
+    <div className="mx-auto w-full max-w-3xl space-y-10 pb-16 print:mx-0 print:max-w-none print:space-y-6 print:pb-0">
       {result ? (
         <div className="space-y-6 print:hidden">
           <h1 className="text-page font-semibold text-foreground">已收到海外研修申請</h1>
