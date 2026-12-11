@@ -1,7 +1,8 @@
 /*
  * Fixed A4 print format for 臨時海外研修.
- * Screen form is never printed. Only `.temp-overseas-print-doc` (static tables).
- * Section titles use <caption> so they stay with their fields across page breaks.
+ * - Screen form never printed
+ * - Tables jump to next page instead of mid-table cuts
+ * - Student → counselor signature rows stay as one block
  */
 
 .temp-overseas-print-doc {
@@ -77,8 +78,6 @@
 
   .temp-overseas-print-doc .to-print-section {
     margin: 0 0 8pt !important;
-    break-inside: auto !important;
-    page-break-inside: auto !important;
   }
 
   .temp-overseas-print-doc .to-print-table,
@@ -87,9 +86,11 @@
     border-collapse: collapse !important;
     table-layout: fixed !important;
     margin: 0 0 6pt !important;
+    /* Whole table moves to next page instead of being cut mid-table */
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
-  /* Title bound to its table — do not leave caption alone at page bottom */
   .temp-overseas-print-doc .to-print-caption {
     caption-side: top !important;
     text-align: left !important;
@@ -117,7 +118,6 @@
     overflow-wrap: anywhere !important;
   }
 
-  /* Label + value row stay together — no hard mid-row cut */
   .temp-overseas-print-doc .to-print-table tr,
   .temp-overseas-print-doc .to-print-sign-table tr {
     break-inside: avoid !important;
@@ -134,12 +134,18 @@
     width: 18% !important;
   }
 
+  /* Slightly tighter monthly rows so the whole month table can jump intact */
+  .temp-overseas-print-doc .to-print-monthly th,
+  .temp-overseas-print-doc .to-print-monthly td {
+    padding: 2pt 4pt !important;
+  }
+
   .temp-overseas-print-doc .to-print-sign-table col.sign-label {
     width: 28% !important;
   }
 
   .temp-overseas-print-doc .to-print-sign-table .to-print-sign-space {
-    height: 16mm !important;
+    height: 12mm !important;
   }
 
   .temp-overseas-print-doc .to-print-sign-table ul {
@@ -152,10 +158,26 @@
     margin: 1pt 0 !important;
   }
 
-  /* Keep confirmation caption/table with the sign block when possible */
+  /*
+   * Signature block (學生簽名 → 輔導老師簽名): never split across pages.
+   * If not enough room, the whole block jumps to the next page.
+   */
+  .temp-overseas-print-doc .to-print-sign-keep,
+  .temp-overseas-print-doc .to-print-sign-keep .to-print-sign-table {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-before: auto !important;
+    page-break-before: auto !important;
+  }
+
   .temp-overseas-print-doc .to-print-section-sign .to-print-table {
     break-after: avoid !important;
     page-break-after: avoid !important;
+  }
+
+  .temp-overseas-print-doc .to-print-section-sign {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   .temp-overseas-print-doc .to-print-section:last-child {
