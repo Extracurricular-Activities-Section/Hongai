@@ -81,12 +81,8 @@ function escapeHtml(value) {
 }
 
 function textToSafeHtml(text) {
-  let s = text == null ? '' : String(text)
-  s = s.replace(/<\s*(script|iframe|object|embed|link|meta|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-  s = s.replace(/<\s*(script|iframe|object|embed|link|meta|style)[^>]*\/?\s*>/gi, '')
-  s = s.replace(/on\w+\s*=\s*(['"]).*?\1/gi, '')
-  s = s.replace(/javascript\s*:/gi, '')
-  const escaped = escapeHtml(s)
+  // Escape first — do not rely on incomplete tag-stripping regexes.
+  const escaped = escapeHtml(text == null ? '' : String(text))
   return escaped.replace(/\r\n|\r|\n/g, '<br>\n')
 }
 

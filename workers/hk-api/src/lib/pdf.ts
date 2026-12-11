@@ -47,9 +47,19 @@ export function buildDocumentNumber(
 }
 
 export function createVerificationToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24))
   const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-  return [...bytes].map((b) => alphabet[b % alphabet.length]).join('')
+  const size = alphabet.length // 62
+  const limit = 256 - (256 % size) // reject bias: 0..247 only
+  const out: string[] = []
+  while (out.length < 24) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32))
+    for (const b of bytes) {
+      if (b >= limit) continue
+      out.push(alphabet[b % size]!)
+      if (out.length >= 24) break
+    }
+  }
+  return out.join('')
 }
 
 export function pdfDocumentsOf(application: Row): Row[] {

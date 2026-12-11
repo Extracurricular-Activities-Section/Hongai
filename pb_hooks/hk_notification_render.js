@@ -81,13 +81,8 @@ function escapeHtml(value) {
  * Escape text, strip dangerous tags, convert newlines to <br>.
  */
 function textToSafeHtml(text) {
-  var s = text == null ? '' : String(text)
-  // Strip script/iframe blocks and tags before escape (defense in depth)
-  s = s.replace(/<\s*(script|iframe|object|embed|link|meta|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-  s = s.replace(/<\s*(script|iframe|object|embed|link|meta|style)[^>]*\/?\s*>/gi, '')
-  s = s.replace(/on\w+\s*=\s*(['"]).*?\1/gi, '')
-  s = s.replace(/javascript\s*:/gi, '')
-  var escaped = escapeHtml(s)
+  // Escape first — do not rely on incomplete tag-stripping regexes.
+  var escaped = escapeHtml(text == null ? '' : String(text))
   return escaped.replace(/\r\n|\r|\n/g, '<br>\n')
 }
 
