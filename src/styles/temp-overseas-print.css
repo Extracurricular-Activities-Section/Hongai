@@ -1,13 +1,12 @@
 /*
- * 臨時海外研修表：列印／另存 PDF。
- * - 所有裝置同一套白底黑字 A4
- * - 禁止有色底／有色框（僅黑線）
- * - 避免手機裁切欄位、文末空白頁
+ * Fixed A4 print format for 臨時海外研修.
+ * Screen form is never printed. Only `.temp-overseas-print-doc` (static tables).
+ * Section titles use <caption> so they stay with their fields across page breaks.
  */
 
-.temp-overseas-sheet {
-  --to-print-border: 1px solid #000;
+.temp-overseas-print-doc {
   --to-print-font: Arial, 'Arial Unicode MS', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  display: none;
 }
 
 @media print {
@@ -20,21 +19,12 @@
   body,
   #root {
     background: #fff !important;
+    color: #000 !important;
     height: auto !important;
     min-height: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
-  }
-
-  /* Do NOT force a fixed mm width — that clips fields on mobile PDF engines. */
-  html:has(.temp-overseas-sheet),
-  html:has(.temp-overseas-sheet) body,
-  html:has(.temp-overseas-sheet) #root {
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
+    overflow: visible !important;
   }
 
   .min-h-screen,
@@ -45,281 +35,132 @@
     flex: none !important;
   }
 
-  .temp-overseas-sheet,
-  .temp-overseas-sheet * {
-    font-family: var(--to-print-font) !important;
-    color: #000 !important;
-    box-shadow: none !important;
-    text-shadow: none !important;
-    background-image: none !important;
-    /* White paper only — kill card / muted / soft tints */
-    background-color: #fff !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-    overflow: visible !important;
-  }
-
-  .temp-overseas-sheet {
-    width: 100% !important;
-    max-width: none !important;
-    margin: 0 !important;
-    padding: 0 0 0 0 !important;
-    font-size: 10pt !important;
-    line-height: 1.35 !important;
-    break-after: avoid-page !important;
-    page-break-after: avoid !important;
-  }
-
-  .temp-overseas-sheet h1,
-  .temp-overseas-sheet .text-page {
-    font-size: 13pt !important;
-    line-height: 1.25 !important;
-    letter-spacing: 0 !important;
-    font-weight: 700 !important;
-  }
-
-  .temp-overseas-sheet h2,
-  .temp-overseas-sheet h3,
-  .temp-overseas-sheet .text-section,
-  .temp-overseas-sheet legend {
-    font-size: 11pt !important;
-    line-height: 1.3 !important;
-    letter-spacing: 0 !important;
-    font-weight: 700 !important;
-  }
-
-  .temp-overseas-sheet .text-sm,
-  .temp-overseas-sheet .text-base,
-  .temp-overseas-sheet .text-meta,
-  .temp-overseas-sheet .text-card,
-  .temp-overseas-sheet p,
-  .temp-overseas-sheet li,
-  .temp-overseas-sheet label,
-  .temp-overseas-sheet span,
-  .temp-overseas-sheet dd,
-  .temp-overseas-sheet dt,
-  .temp-overseas-sheet th,
-  .temp-overseas-sheet td {
-    font-size: 10pt !important;
-    line-height: 1.35 !important;
-  }
-
-  .temp-overseas-sheet.space-y-10 > :not([hidden]) ~ :not([hidden]),
-  .temp-overseas-sheet .space-y-10 > :not([hidden]) ~ :not([hidden]) {
-    margin-top: 8pt !important;
-  }
-
-  .temp-overseas-sheet .space-y-6 > :not([hidden]) ~ :not([hidden]),
-  .temp-overseas-sheet .space-y-4 > :not([hidden]) ~ :not([hidden]),
-  .temp-overseas-sheet .space-y-3 > :not([hidden]) ~ :not([hidden]),
-  .temp-overseas-sheet .space-y-2 > :not([hidden]) ~ :not([hidden]) {
-    margin-top: 5pt !important;
-  }
-
-  .temp-overseas-sheet .p-5,
-  .temp-overseas-sheet .p-4,
-  .temp-overseas-sheet .px-3,
-  .temp-overseas-sheet .px-5,
-  .temp-overseas-sheet .py-2,
-  .temp-overseas-sheet .py-3,
-  .temp-overseas-sheet .py-4 {
-    padding: 4pt 6pt !important;
-  }
-
-  .temp-overseas-sheet .gap-4,
-  .temp-overseas-sheet .gap-3,
-  .temp-overseas-sheet .gap-2 {
-    gap: 5pt !important;
-  }
-
-  .temp-overseas-sheet .grid {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) !important;
-    align-items: start !important;
-    width: 100% !important;
-  }
-
-  /*
-   * Large avoid-break blocks cause clipped fields + trailing blank pages on
-   * mobile PDF. Allow normal fragmentation; keep small field stacks intact
-   * only when they fit.
-   */
-  .temp-overseas-sheet .print-avoid-break,
-  .temp-overseas-sheet .print-field-unit,
-  .temp-overseas-sheet .print\:break-inside-avoid,
-  .temp-overseas-sheet [class*='break-inside-avoid'] {
-    break-inside: auto !important;
-    page-break-inside: auto !important;
-    break-after: auto !important;
-    page-break-after: auto !important;
-  }
-
-  .temp-overseas-sheet .print-last-block {
-    break-after: avoid !important;
-    page-break-after: avoid !important;
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-  }
-
-  .temp-overseas-sheet > :last-child {
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-  }
-
-  /* Black hairline only — no colored / tinted frames */
-  .temp-overseas-sheet aside,
-  .temp-overseas-sheet section,
-  .temp-overseas-sheet fieldset,
-  .temp-overseas-sheet .rounded-lg,
-  .temp-overseas-sheet .rounded-md,
-  .temp-overseas-sheet .border,
-  .temp-overseas-sheet .border-border,
-  .temp-overseas-sheet .bg-card,
-  .temp-overseas-sheet .bg-surface-muted,
-  .temp-overseas-sheet [class*='bg-surface'],
-  .temp-overseas-sheet [class*='bg-card'],
-  .temp-overseas-sheet [class*='bg-destructive'],
-  .temp-overseas-sheet [class*='bg-warning'],
-  .temp-overseas-sheet [class*='bg-success'],
-  .temp-overseas-sheet [class*='bg-info'] {
-    background: #fff !important;
-    background-color: #fff !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-
-  .temp-overseas-sheet section.rounded-lg.border,
-  .temp-overseas-sheet .rounded-lg.border,
-  .temp-overseas-sheet .rounded-md.border {
-    border: var(--to-print-border) !important;
-  }
-
-  /* Section VI confirmation card: no decorative frame in print */
-  .temp-overseas-sheet section.print\:border-0,
-  .temp-overseas-sheet section.border.print\:border-0 {
-    border: none !important;
-    padding: 0 !important;
-  }
-
-  .temp-overseas-sheet input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
-      [type='date']
-    ):not([type='hidden']),
-  .temp-overseas-sheet textarea,
-  .temp-overseas-sheet select {
-    border: var(--to-print-border) !important;
-    border-radius: 0 !important;
-    background: #fff !important;
-    outline: none !important;
-    box-shadow: none !important;
-    -webkit-appearance: none !important;
-    appearance: none !important;
-    font-size: 10pt !important;
-    line-height: 1.3 !important;
-    min-height: 0 !important;
-    height: auto !important;
-    padding: 2pt 4pt !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-    color-scheme: only light;
-  }
-
-  .temp-overseas-sheet .h-10,
-  .temp-overseas-sheet input.h-10,
-  .temp-overseas-sheet select.h-10 {
-    height: auto !important;
-    min-height: 18pt !important;
-  }
-
-  .temp-overseas-sheet textarea {
-    min-height: 36pt !important;
-  }
-
-  .temp-overseas-sheet input[type='date'] {
+  .temp-overseas-screen {
     display: none !important;
   }
 
-  .temp-overseas-sheet table {
+  .temp-overseas-print-doc {
+    display: block !important;
     width: 100% !important;
-    max-width: 100% !important;
-    border-collapse: collapse !important;
-    border-spacing: 0 !important;
-    border: none !important;
-    outline: none !important;
-    table-layout: fixed !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+    font-family: var(--to-print-font) !important;
+    font-size: 10pt !important;
+    line-height: 1.35 !important;
   }
 
-  .temp-overseas-sheet table th,
-  .temp-overseas-sheet table td {
-    border: var(--to-print-border) !important;
+  .temp-overseas-print-doc * {
     background: #fff !important;
-    vertical-align: top;
-    font-size: 10pt !important;
+    background-color: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    border-radius: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .temp-overseas-print-doc .to-print-header {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .temp-overseas-print-doc .to-print-header h1 {
+    margin: 0 0 8pt !important;
+    font-size: 13pt !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    text-align: center !important;
+  }
+
+  .temp-overseas-print-doc .to-print-section {
+    margin: 0 0 8pt !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .temp-overseas-print-doc .to-print-table,
+  .temp-overseas-print-doc .to-print-sign-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+    margin: 0 0 6pt !important;
+  }
+
+  /* Title bound to its table — do not leave caption alone at page bottom */
+  .temp-overseas-print-doc .to-print-caption {
+    caption-side: top !important;
+    text-align: left !important;
+    font-size: 11pt !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+    margin: 0 0 4pt !important;
+    padding: 0 0 2pt !important;
+    border-bottom: 1px solid #000 !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .temp-overseas-print-doc .to-print-table th,
+  .temp-overseas-print-doc .to-print-table td,
+  .temp-overseas-print-doc .to-print-sign-table th,
+  .temp-overseas-print-doc .to-print-sign-table td {
+    border: 1px solid #000 !important;
     padding: 3pt 5pt !important;
+    vertical-align: top !important;
+    font-size: 10pt !important;
     word-wrap: break-word !important;
     overflow-wrap: anywhere !important;
   }
 
-  .temp-overseas-sheet table.temp-overseas-sign-table {
-    border-collapse: separate !important;
-    border-spacing: 0 !important;
-    border: none !important;
-    table-layout: fixed !important;
-    width: 100% !important;
+  /* Label + value row stay together — no hard mid-row cut */
+  .temp-overseas-print-doc .to-print-table tr,
+  .temp-overseas-print-doc .to-print-sign-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
-  .temp-overseas-sheet table.temp-overseas-sign-table col.sign-label {
+  .temp-overseas-print-doc .to-print-table th {
+    width: 32% !important;
+    font-weight: 600 !important;
+    text-align: left !important;
+  }
+
+  .temp-overseas-print-doc .to-print-monthly th {
+    width: 18% !important;
+  }
+
+  .temp-overseas-print-doc .to-print-sign-table col.sign-label {
     width: 28% !important;
   }
 
-  .temp-overseas-sheet table.temp-overseas-sign-table th,
-  .temp-overseas-sheet table.temp-overseas-sign-table td {
-    border: none !important;
-    border-top: 1px solid #000 !important;
-    border-left: 1px solid #000 !important;
-    background: #fff !important;
-    vertical-align: middle !important;
+  .temp-overseas-print-doc .to-print-sign-table .to-print-sign-space {
+    height: 16mm !important;
   }
 
-  .temp-overseas-sheet table.temp-overseas-sign-table tr:last-child th,
-  .temp-overseas-sheet table.temp-overseas-sign-table tr:last-child td {
-    border-bottom: 1px solid #000 !important;
-  }
-
-  .temp-overseas-sheet table.temp-overseas-sign-table th:last-child,
-  .temp-overseas-sheet table.temp-overseas-sign-table td:last-child {
-    border-right: 1px solid #000 !important;
-  }
-
-  .temp-overseas-sheet table.temp-overseas-sign-table tr {
-    break-inside: auto !important;
-    page-break-inside: auto !important;
-  }
-
-  .temp-overseas-sheet input[type='radio'],
-  .temp-overseas-sheet input[type='checkbox'] {
-    width: 10pt !important;
-    height: 10pt !important;
+  .temp-overseas-print-doc .to-print-sign-table ul {
     margin: 0 !important;
-    vertical-align: middle;
-    accent-color: #000;
-    background: #fff !important;
-    -webkit-appearance: auto !important;
-    appearance: auto !important;
+    padding-left: 0 !important;
+    list-style: none !important;
   }
 
-  .temp-overseas-sheet label.flex {
-    align-items: flex-start !important;
-    gap: 3pt !important;
+  .temp-overseas-print-doc .to-print-sign-table li {
+    margin: 1pt 0 !important;
   }
 
-  .temp-overseas-sheet .max-w-3xl {
-    max-width: none !important;
+  /* Keep confirmation caption/table with the sign block when possible */
+  .temp-overseas-print-doc .to-print-section-sign .to-print-table {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 
-  .temp-overseas-sheet img,
-  .temp-overseas-sheet canvas,
-  .temp-overseas-sheet iframe {
-    max-width: 100% !important;
+  .temp-overseas-print-doc .to-print-section:last-child {
+    margin-bottom: 0 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 }
