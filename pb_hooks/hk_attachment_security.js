@@ -159,13 +159,6 @@ function byteAt(bytes, index) {
   return -1
 }
 
-function bytesStartWith(bytes, seq) {
-  for (var i = 0; i < seq.length; i++) {
-    if (byteAt(bytes, i) !== seq[i]) return false
-  }
-  return true
-}
-
 /**
  * Sniff MIME from magic bytes.
  * DOCX limitation (Goja): full ZIP central-directory scan for "word/" is unreliable;

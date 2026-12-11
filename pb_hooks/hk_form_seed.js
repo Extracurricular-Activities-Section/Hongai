@@ -20,7 +20,6 @@ function loadDefinitions() {
 function ensureFormSeeds(app) {
   const defsModule = loadDefinitions()
   const definitions = defsModule.getFormDefinitions()
-  const categories = app.findCollectionByNameOrId('hk_application_categories')
   const formsCol = app.findCollectionByNameOrId('hk_forms')
   const versionsCol = app.findCollectionByNameOrId('hk_form_versions')
   const sectionsCol = app.findCollectionByNameOrId('hk_form_sections')
@@ -50,15 +49,18 @@ function ensureFormSeeds(app) {
       app.save(form)
     }
 
-    var version = null
+    var existingVersion = null
     try {
-      version = app.findFirstRecordByFilter(
+      existingVersion = app.findFirstRecordByFilter(
         'hk_form_versions',
         'form = {:fid} && version_number = 1',
         { fid: form.id },
       )
     } catch (_) {
-      version = new Record(versionsCol)
+      existingVersion = null
+    }
+    if (!existingVersion) {
+      var version = new Record(versionsCol)
       version.set('form', form.id)
       version.set('version_number', 1)
       version.set('status', 'published')

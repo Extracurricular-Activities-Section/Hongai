@@ -121,10 +121,8 @@ export function StudentSubmitPanel({
       setMessage(result.message)
       setSignedDocs(await listSignedDocumentsByApplication(application.id))
     } catch (err) {
-      // Before first submit, attachment alone is enough; registration needs application
-      if (application) {
-        setError(err instanceof Error ? err.message : '已簽文件登錄失敗')
-      }
+      // application is guaranteed here (early-return above when missing)
+      setError(err instanceof Error ? err.message : '已簽文件登錄失敗')
     }
   }
 

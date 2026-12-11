@@ -313,7 +313,7 @@ function isSupplementOverdue(requestRecord, nowMs) {
     // fall back checked by caller via application.supplement_due_at
     return false
   }
-  var dueMs = NaN
+  var dueMs
   try {
     if (due.unixTime) dueMs = due.unixTime() * 1000
     else if (due.time) dueMs = due.time().unix() * 1000
@@ -849,11 +849,11 @@ routerAdd(
     const sigMode = funding.getPdfSignatureUploadMode(categoryCode)
     var signedDoc = existing ? findActiveSignedDocument(e.app, h, existing.id) : null
     var signedAtt = null
-    if (!signedDoc || (signedDoc && signedDoc.getString('source_pdf') !== pdf.id)) {
-      // Prefer signed doc tied to latest valid PDF; otherwise look for submission attachment
-      if (signedDoc && signedDoc.getString('source_pdf') !== pdf.id) {
-        signedDoc = null
-      }
+    // Prefer signed doc tied to latest valid PDF; otherwise look for submission attachment
+    if (signedDoc && signedDoc.getString('source_pdf') !== pdf.id) {
+      signedDoc = null
+    }
+    if (!signedDoc) {
       signedAtt = findSignedAttachmentForSubmission(e.app, h, student.id, submissionId)
     }
     if (sigMode === 'required' && !signedDoc && !signedAtt) {

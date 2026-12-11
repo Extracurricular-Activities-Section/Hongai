@@ -60,7 +60,7 @@ function isTaskOverdue(taskRecord, nowMs) {
   if (status === 'approved' || status === 'waived' || status === 'rejected') return false
   var due = taskRecord.get('due_at')
   if (!due) return false
-  var dueMs = NaN
+  var dueMs
   try {
     if (due.unixTime) dueMs = due.unixTime() * 1000
     else if (due.time) dueMs = due.time().unix() * 1000
