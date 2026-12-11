@@ -11,13 +11,13 @@ import { TempOverseasPage } from '@/pages/public/temp-overseas-page'
  */
 function OutreachShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-background text-foreground print:block print:min-h-0 print:h-auto">
+    <div className="min-h-screen bg-background text-foreground print:block print:min-h-0 print:h-auto print:bg-white">
       <header className="border-b border-border bg-ink print:hidden">
         <div className="mx-auto flex w-full max-w-3xl items-center px-4 py-4 sm:px-6">
           <p className="text-sm font-semibold text-ink-foreground">弘愛築夢申請系統</p>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-10 sm:px-6 sm:py-14 print:max-w-none print:flex-none print:px-0 print:py-0">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-10 sm:px-6 sm:py-14 print:max-w-none print:flex-none print:bg-white print:px-0 print:py-0">
         {children}
       </main>
     </div>

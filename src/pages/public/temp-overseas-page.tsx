@@ -636,7 +636,7 @@ export function TempOverseasPage() {
             </Field>
           ) : null}
           {showSpecialProof ? (
-            <div className="space-y-4 rounded-lg border border-border bg-surface-muted/40 p-4 print:border-black">
+            <div className="space-y-4 rounded-lg border border-border bg-surface-muted/40 p-4 print:border-black print:bg-white">
               <p className="text-sm text-subtle">
                 選擇「其他因特殊情況需協助」時，須經學校單位通過，並上傳證明文件。
               </p>
@@ -1073,10 +1073,10 @@ export function TempOverseasPage() {
         </section>
 
         <section className="space-y-4">
-          <div className="space-y-4 print-avoid-break print:break-inside-avoid">
+          <div className="space-y-4">
             <h2 className="text-section font-semibold print-section-title">四、補助經費與活動規劃</h2>
             <aside
-              className="space-y-3 rounded-lg border border-border bg-card p-5 text-sm leading-relaxed print-field-unit print:break-inside-avoid print:border-black"
+              className="space-y-3 rounded-lg border border-border bg-card p-5 text-sm leading-relaxed print:border-black"
               aria-labelledby="funding-plan-notice-title"
             >
               <h3 id="funding-plan-notice-title" className="font-semibold text-foreground">
@@ -1192,10 +1192,10 @@ export function TempOverseasPage() {
         </section>
 
         <section className="space-y-4">
-          <div className="space-y-4 print-avoid-break print:break-inside-avoid">
+          <div className="space-y-4">
             <h2 className="text-section font-semibold print-section-title">五、月份執行規劃</h2>
             <aside
-              className="space-y-3 rounded-lg border border-border bg-card p-5 text-sm leading-relaxed print-field-unit print:break-inside-avoid print:border-black"
+              className="space-y-3 rounded-lg border border-border bg-card p-5 text-sm leading-relaxed print:border-black"
               aria-labelledby="monthly-plan-notice-title"
             >
               <h3 id="monthly-plan-notice-title" className="font-semibold text-foreground">
@@ -1280,7 +1280,7 @@ export function TempOverseasPage() {
           </ol>
 
           {/* 紙本簽核區：螢幕隱藏；列印用 separate 單邊框，避免垂直線階梯錯位 */}
-          <table className="temp-overseas-sign-table print-last-block print-avoid-break hidden w-full text-sm print:table">
+          <table className="temp-overseas-sign-table print-last-block hidden w-full text-sm print:table">
             <colgroup>
               <col className="sign-label" />
               <col />
